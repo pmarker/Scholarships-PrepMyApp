@@ -12,6 +12,7 @@ import {
   ensureCollegePrepUser,
   getAccessStatus,
   getStripeCustomerId,
+  hasActiveSubscription,
   redeemTestAccessCode,
   saveStripeCustomerId,
 } from "../lib/college-prep-access";
@@ -109,26 +110,50 @@ router.post("/billing/redeem-code", requireAuth, async (req, res): Promise<void>
 
 router.post("/billing/checkout", requireAuth, async (req, res): Promise<void> => {
   try {
+    const userId = req.collegePrepUserId!;
+    await ensureCollegePrepUser(userId);
+    if (await hasActiveSubscription(userId)) {
+      res.status(409).json(apiError("subscription_already_active"));
+      return;
+    }
+
     const stripe = await getUncachableStripeClient();
     const priceId = await findMonthlyPriceId(stripe);
     if (!priceId) {
       res.status(503).json(apiError("checkout_not_configured"));
       return;
     }
-    const userId = req.collegePrepUserId!;
-    await ensureCollegePrepUser(userId);
     const customerId = await getOrCreateStripeCustomer(userId);
     const origin = appOrigin(req.get("origin"));
-    const session = await stripe.checkout.sessions.create({
+    const openSessions = await stripe.checkout.sessions.list({
       customer: customerId,
-      mode: "subscription",
-      line_items: [{ price: priceId, quantity: 1 }],
-      success_url: `${origin}/?checkout=success`,
-      cancel_url: `${origin}/?checkout=cancel`,
-      client_reference_id: userId,
-      metadata: { clerkUserId: userId, application: "college-prep-app" },
-      subscription_data: { metadata: { clerkUserId: userId, application: "college-prep-app" } },
+      status: "open",
+      limit: 100,
     });
+    const pendingSession = openSessions.data.find((session) =>
+      session.client_reference_id === userId
+      && session.metadata?.application === "college-prep-app"
+      && session.url,
+    );
+    if (pendingSession?.url) {
+      res.json(CreateCheckoutSessionResponse.parse({ url: pendingSession.url }));
+      return;
+    }
+    const session = await stripe.checkout.sessions.create(
+      {
+        customer: customerId,
+        mode: "subscription",
+        line_items: [{ price: priceId, quantity: 1 }],
+        success_url: `${origin}/?checkout=success`,
+        cancel_url: `${origin}/?checkout=cancel`,
+        client_reference_id: userId,
+        metadata: { clerkUserId: userId, application: "college-prep-app" },
+        subscription_data: { metadata: { clerkUserId: userId, application: "college-prep-app" } },
+      },
+      {
+        idempotencyKey: `college-prep-${customerId}-${priceId}-${Math.floor(Date.now() / 300_000)}`,
+      },
+    );
     res.json(CreateCheckoutSessionResponse.parse({ url: session.url }));
   } catch {
     req.log.warn("Checkout session could not be created.");
