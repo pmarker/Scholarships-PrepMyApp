@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 
 const APPLICATION = "college-prep-app";
+const PRODUCT_NAME = "College Prep App Monthly";
 const MONTHLY_AMOUNT = 1499;
 
 /** True when a saved Stripe ID does not exist in the connected account (e.g. test ID used live). */
@@ -20,19 +21,22 @@ export async function findMonthlyPriceId(stripe: Stripe): Promise<string | null>
     limit: 100,
     expand: ["data.product"],
   });
+  const matches: string[] = [];
   for await (const price of prices) {
     const product = price.product;
     if (
-      price.unit_amount === MONTHLY_AMOUNT
+      price.active
+      && price.unit_amount === MONTHLY_AMOUNT
       && price.recurring?.interval === "month"
       && price.recurring.interval_count === 1
       && typeof product !== "string"
       && !product.deleted
       && product.active
+      && product.name === PRODUCT_NAME
       && product.metadata.application === APPLICATION
     ) {
-      return price.id;
+      matches.push(price.id);
     }
   }
-  return null;
+  return matches.length === 1 ? matches[0]! : null;
 }

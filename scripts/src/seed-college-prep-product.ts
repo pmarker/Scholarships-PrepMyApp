@@ -5,23 +5,61 @@ const MONTHLY_AMOUNT = 1499;
 
 async function seedSubscriptionPrice(): Promise<void> {
   const stripe = await getUncachableStripeClient();
-  const found = await stripe.products.search({
-    query: "metadata['application']:'college-prep-app' AND active:'true'",
-  });
-  const product = found.data.find((item) => item.name === PRODUCT_NAME)
-    ?? await stripe.products.create({
+  const matchingProducts = [];
+  for await (const candidate of stripe.products.list({ active: true, limit: 100 })) {
+    if (
+      candidate.metadata.application === "college-prep-app"
+      || candidate.name === PRODUCT_NAME
+    ) {
+      matchingProducts.push(candidate);
+    }
+  }
+  if (matchingProducts.length > 1) {
+    throw new Error(
+      "Multiple active College Prep products are already labeled for this app. Resolve the duplicate before seeding.",
+    );
+  }
+
+  const existingProduct = matchingProducts[0];
+  const product = existingProduct
+    ? existingProduct.name === PRODUCT_NAME
+      && existingProduct.metadata.application === "college-prep-app"
+      ? existingProduct
+      : await stripe.products.update(existingProduct.id, {
+          name: PRODUCT_NAME,
+          description: "Monthly access to the College Prep App family scholarship workspace.",
+          metadata: { ...existingProduct.metadata, application: "college-prep-app" },
+        })
+    : await stripe.products.create({
       name: PRODUCT_NAME,
       description: "Monthly access to the College Prep App family scholarship workspace.",
       metadata: { application: "college-prep-app" },
     }, { idempotencyKey: "college-prep-app-monthly-product-v1" });
 
-  const prices = await stripe.prices.list({ product: product.id, active: true, limit: 100 });
-  const price = prices.data.find((item) =>
-    item.currency === "usd"
-    && item.unit_amount === MONTHLY_AMOUNT
-    && item.recurring?.interval === "month"
-    && item.recurring?.interval_count === 1,
-  ) ?? await stripe.prices.create({
+  const matchingPrices = [];
+  for await (const candidate of stripe.prices.list({ product: product.id, active: true, limit: 100 })) {
+    if (
+      candidate.currency === "usd"
+      && candidate.unit_amount === MONTHLY_AMOUNT
+      && candidate.recurring?.interval === "month"
+      && candidate.recurring.interval_count === 1
+    ) {
+      matchingPrices.push(candidate);
+    }
+  }
+  if (matchingPrices.length > 1) {
+    throw new Error(
+      "Multiple active $14.99 monthly prices already exist for this product. Resolve the duplicate before seeding.",
+    );
+  }
+  const existingPrice = matchingPrices[0];
+  const price = existingPrice
+    ? existingPrice.metadata.application === "college-prep-app"
+      ? existingPrice
+      : await stripe.prices.update(existingPrice.id, {
+          metadata: { ...existingPrice.metadata, application: "college-prep-app" },
+        })
+    : await stripe.prices.create({
     product: product.id,
     unit_amount: MONTHLY_AMOUNT,
     currency: "usd",
@@ -29,8 +67,8 @@ async function seedSubscriptionPrice(): Promise<void> {
     metadata: { application: "college-prep-app" },
   }, { idempotencyKey: "college-prep-app-monthly-price-1499-v1" });
 
-  console.log(`College Prep product ready. Product ID: ${product.id}`);
-  console.log(`Monthly price ready: $14.99 USD. Set STRIPE_MONTHLY_PRICE_ID to ${price.id}.`);
+  console.log(`College Prep product ready: ${product.name}.`);
+  console.log(`Exactly one active $14.99 USD monthly price is configured: ${price.id}.`);
 }
 
 seedSubscriptionPrice().catch((error: unknown) => {

@@ -29,7 +29,14 @@ async function start(): Promise<void> {
   const port = Number(rawPort);
   if (!Number.isFinite(port) || port <= 0) throw new Error(`Invalid PORT value: "${rawPort}"`);
 
-  await initializeStripe();
+  try {
+    await initializeStripe();
+  } catch (error) {
+    logger.warn(
+      { errorType: error instanceof Error ? error.name : "unknown" },
+      "Stripe sync is unavailable; checkout and paid access remain disabled until it is configured",
+    );
+  }
   app.listen(port, (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");

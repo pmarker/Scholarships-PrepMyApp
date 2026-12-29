@@ -9,9 +9,10 @@ A private, subscription-gated family workspace for finding scholarships, compari
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/scripts seed-college-prep` — create or find the $14.99 monthly Stripe product and price
+- `pnpm --filter @workspace/scripts seed-college-prep` — create or repair the uniquely labeled $14.99 monthly Stripe plan in the connected environment; it stops if duplicates exist
+- `pnpm --filter @workspace/scripts test:college-prep-billing` — run billing, webhook-route, price-lookup, and subscription-entitlement tests
 - Required env: `DATABASE_URL` — Postgres connection string
-- Required auth/payment configuration: Clerk provisioned keys, connected Stripe integration. The $14.99 monthly price is looked up from Stripe by the product metadata `application=college-prep-app`, so the live account needs that product and price
+- Required auth/payment configuration: Clerk provisioned keys and connected Stripe integration. Checkout requires exactly one active USD $14.99 monthly price on the active product named `College Prep App Monthly`, labeled with `application=college-prep-app`. Development checkout uses the Replit test connection; Publishing must use PREPMYAPPS's live Stripe account and its synced product.
 - Optional test access: server-only `COLLEGE_PREP_FREE_ACCESS_CODE`; replacing or removing it invalidates existing test grants
 
 ## Stack

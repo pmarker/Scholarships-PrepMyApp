@@ -6,6 +6,7 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "seed-college-prep": "tsx ./src/seed-college-prep-product.ts",
+    "test:college-prep-billing": "node --import tsx --experimental-test-module-mocks --test ../artifacts/api-server/test/billing.test.js ../artifacts/api-server/src/lib/stripeResources.test.ts ../artifacts/api-server/src/lib/subscriptionEntitlements.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

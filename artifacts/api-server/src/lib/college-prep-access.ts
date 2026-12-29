@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import { getUncachableStripeClient } from "./stripeClient";
 import { isMissingStripeResource } from "./stripeResources";
+import { isCollegePrepSubscription } from "./subscriptionEntitlements";
 
 const FREE_CODE_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FREE_CODE_ATTEMPTS = 5;
@@ -112,12 +113,16 @@ export async function hasActiveSubscription(clerkUserId: string): Promise<boolea
 
   const stripe = await getUncachableStripeClient();
   try {
-    const subscriptions = await stripe.subscriptions.list({
+    const subscriptions = stripe.subscriptions.list({
       customer: customerId,
       status: "active",
-      limit: 1,
+      limit: 100,
+      expand: ["data.items.data.price.product"],
     });
-    return subscriptions.data.length > 0;
+    for await (const subscription of subscriptions) {
+      if (isCollegePrepSubscription(subscription, clerkUserId)) return true;
+    }
+    return false;
   } catch (error) {
     // A customer saved from another Stripe account or mode has no subscription here.
     if (isMissingStripeResource(error)) return false;

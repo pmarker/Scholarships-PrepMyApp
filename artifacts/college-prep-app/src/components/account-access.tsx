@@ -126,9 +126,14 @@ export function SubscriptionGate({ children }: { children: (reason: AccessReason
       if (!result.url) throw new Error("Checkout did not return a URL.");
       window.location.assign(result.url);
     } catch (cause) {
-      setError(cause instanceof AccountApiError && cause.code === "checkout_not_configured"
-        ? "Online checkout is not configured yet. Please try again later."
-        : "Checkout could not be started. Please try again.");
+      if (cause instanceof AccountApiError && cause.status === 409) {
+        setNotice("A subscription is already active. Checking access again…");
+        await refreshStatus();
+      } else {
+        setError(cause instanceof AccountApiError && cause.code === "checkout_not_configured"
+          ? "Online checkout is not configured yet. Please try again later."
+          : "Checkout could not be started. Please try again.");
+      }
       setBusy(false);
     }
   };
