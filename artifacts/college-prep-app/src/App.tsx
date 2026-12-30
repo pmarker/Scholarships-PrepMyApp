@@ -5,6 +5,7 @@ import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { AlertTriangle, ArrowDownUp, ArrowRight, Bookmark, CalendarDays, Check, CheckCircle2, ChevronDown, CircleHelp, ClipboardList, ExternalLink, FileText, Filter, GraduationCap, Heart, Home, Import, Link2, Plus, Search, Settings, ShieldCheck, Trash2, Users, X } from 'lucide-react';
 import { RecheckNotice } from './components/recheck-notice';
+import { BrandLogo } from './components/brand-logo';
 import { AccountControls, PublicLanding, SignInScreen, SignUpScreen, SubscriptionGate, type AccessReason } from './components/account-access';
 import { accountApi, fetchStarterCatalog } from './lib/account-api';
 import { directoryAreaStatus, normalizeChildLocation } from './lib/local-foundation-matching';
@@ -541,12 +542,12 @@ function WorkspaceApp({
   }
   const shell = (content: ReactNode) => <div className="app-shell">
     <aside className="sidebar">
-      <Link href="/" className="brand"><span className="brand-mark"><GraduationCap size={20}/></span><span><strong>College Prep</strong><small>FAMILY WORKSPACE</small></span></Link>
+      <Link href="/" className="brand" aria-label="Scholarships - Prep My Apps home"><BrandLogo className="sidebar-brand-logo"/></Link>
       <div className="side-caption">YOUR SPACE</div>
       <nav aria-label="Main navigation">{nav.map(n => { const Icon = n.icon; return <Link key={n.href} href={n.href} className={`nav-link ${loc === n.href ? 'is-active' : ''}`} data-testid={`link-nav-${n.label.toLowerCase().replace(/\s/g, '-')}`}><Icon size={17}/><span>{n.label}</span>{n.href === '/digest' && taskCount > 0 && <i>{taskCount}</i>}</Link>; })}</nav>
       <div className="sidebar-bottom"><div className="local-note"><ShieldCheck size={16}/><p><b>Private by design</b><br/>Only this signed-in family account can access the workspace.</p></div><span className="side-foot">A little more organized, together.</span></div>
     </aside>
-      <main className="main-area"><header className="topbar"><div className="mobile-brand"><GraduationCap size={20}/> College Prep</div><div className="crumb">FAMILY WORKSPACE <span>/</span> {activeNav.toUpperCase()}</div><div className="topbar-actions"><span className={`save-indicator ${saveState}`} aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Save failed' : 'Saved'}</span><Link className="top-action" href="/settings"><ShieldCheck size={15}/> Account & privacy</Link><AccountControls reason={accessReason} canManageBilling={canManageBilling}/></div></header><div className="page-wrap">{content}</div></main>
+      <main className="main-area"><header className="topbar"><div className="mobile-brand"><BrandLogo className="mobile-brand-logo"/></div><div className="crumb">FAMILY WORKSPACE <span>/</span> {activeNav.toUpperCase()}</div><div className="topbar-actions"><span className={`save-indicator ${saveState}`} aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Save failed' : 'Saved'}</span><Link className="top-action" href="/settings"><ShieldCheck size={15}/> Account & privacy</Link><AccountControls reason={accessReason} canManageBilling={canManageBilling}/></div></header><div className="page-wrap">{content}</div></main>
     {toast && <div className="toast" role="status"><CheckCircle2 size={17}/>{toast}</div>}
     {childModal !== false && <ChildEditor initial={childModal} onClose={() => setChildModal(false)} onSave={saveChild}/>}
     {awardModal !== false && <AwardEditor initial={awardModal} onClose={() => setAwardModal(false)} onSave={saveAward}/>}
@@ -749,8 +750,7 @@ function LegacyImportScreen({
   return <main className="migration-page">
     <header className="public-nav">
       <a className="public-brand" href={import.meta.env.BASE_URL || '/'}>
-        <span className="brand-mark"><GraduationCap size={20}/></span>
-        <span><strong>College Prep App</strong><small>FAMILY SCHOLARSHIP PLANNER</small></span>
+        <BrandLogo className="public-brand-logo"/>
       </a>
       <button className="public-sign-in" onClick={onSignOut}>Sign out</button>
     </header>
@@ -796,7 +796,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: "inside" as const,
     logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    logoImageUrl: `${window.location.origin}${basePath}/scholarships-prep-my-apps-logo.jpg`,
   },
   variables: {
     colorPrimary: "#315c49",

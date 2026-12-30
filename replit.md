@@ -1,4 +1,4 @@
-# College Prep App
+# Scholarships - Prep My Apps
 
 A private, subscription-gated family workspace for finding scholarships, comparing eligibility, and organizing college application steps.
 
@@ -33,6 +33,7 @@ A private, subscription-gated family workspace for finding scholarships, compari
 - `scripts/src/seed-college-prep-product.ts` — idempotent Stripe product and monthly price setup
 - `artifacts/api-server/src/lib/resend-email.ts` — transactional email sender using the connected Resend integration
 - `scripts/src/` — `pnpm --filter @workspace/scripts test:college-prep-email` and `pnpm --filter @workspace/scripts send:college-prep-test-email`
+- `ARCHITECTURE.md` — high-level service/data-flow overview and checklist/deadline recommendations
 
 ## Architecture decisions
 

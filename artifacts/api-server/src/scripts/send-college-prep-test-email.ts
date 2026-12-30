@@ -4,9 +4,9 @@ const recipient = "delivery@prepmyapps.com";
 
 const result = await sendScholarshipsEmail({
   to: recipient,
-  subject: "College Prep App sender test",
+  subject: "Scholarships - Prep My Apps sender test",
   text: [
-    "This is a one-time test from the College Prep App Resend integration.",
+    "This is a one-time test from the Scholarships - Prep My Apps Resend integration.",
     "",
     "From should be Scholarships <no-reply@prepmyapps.com>.",
     "Reply-To should be delivery@prepmyapps.com.",
@@ -14,4 +14,4 @@ const result = await sendScholarshipsEmail({
   ].join("\n"),
 });
 
-console.log(`College Prep App test email accepted by Resend: ${result.id}`);
+console.log(`Scholarships - Prep My Apps test email accepted by Resend: ${result.id}`);

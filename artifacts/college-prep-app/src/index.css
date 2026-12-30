@@ -115,6 +115,8 @@
 .app-shell{min-height:100dvh;display:flex;color:hsl(var(--foreground));}
 .sidebar{width:246px;background:hsl(var(--sidebar));color:hsl(var(--sidebar-foreground));padding:27px 17px 20px;display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:20}
 .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;padding:2px 8px 32px}
+.sidebar-brand-logo{display:block;width:184px;max-width:100%;height:auto;border-radius:6px;background:#fff}
+.mobile-brand-logo{display:block;height:35px;width:auto;max-width:155px;object-fit:contain;border-radius:4px;background:#fff}
 .brand-mark{width:37px;height:37px;border-radius:12px;background:hsl(var(--sidebar-primary));color:hsl(var(--sidebar-primary-foreground));display:grid;place-items:center}
 .brand strong{font-size:15px;letter-spacing:-.03em;display:block}.brand small{font-family:var(--app-font-mono);font-size:9px;letter-spacing:.12em;opacity:.58;display:block;margin-top:3px}
 .side-caption,.eyebrow{font-family:var(--app-font-mono);font-size:9px;letter-spacing:.15em;font-weight:500;color:hsl(var(--muted-foreground));display:block}
@@ -640,10 +642,7 @@ textarea{resize:vertical;line-height:1.5}input:focus,textarea:focus,select:focus
 .public-landing,.subscription-page,.migration-page{min-height:100dvh;background:#f5f1e7;color:#243a30;padding:0 clamp(18px,5vw,70px) 42px}
 .public-nav{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid rgba(48,76,60,.14)}
 .public-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#243a30}
-.public-brand .brand-mark{background:#d7c18c;color:#264b3a}
-.public-brand strong,.public-brand small{display:block}
-.public-brand strong{font-size:14px;letter-spacing:-.02em}
-.public-brand small{font:8px var(--app-font-mono);letter-spacing:.11em;color:#637268;margin-top:3px}
+.public-brand-logo{display:block;height:60px;width:auto;max-width:min(250px,48vw);object-fit:contain;border-radius:5px;background:#fff}
 .public-nav-actions{display:flex;align-items:center;gap:15px}
 .public-nav-actions .button{font-size:11px}
 .public-sign-in{border:0;background:transparent;color:#315c49;font:600 11px var(--app-font-sans);text-decoration:none;cursor:pointer}
@@ -731,5 +730,5 @@ textarea{resize:vertical;line-height:1.5}input:focus,textarea:focus,select:focus
   .account-access-label{display:none}
   .account-controls .top-action{font-size:9px;padding:6px}
   .account-controls-error{display:none}
-  .public-brand small{font-size:7px}
+  .public-brand-logo{height:43px;max-width:44vw}
 }

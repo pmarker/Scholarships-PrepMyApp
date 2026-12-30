@@ -1,9 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40" role="img" aria-label="College Prep App">
-  <rect x="1" y="1" width="38" height="38" rx="12" fill="#d7c18c"/>
-  <path d="M8 15.5 20 9l12 6.5-12 6.4-12-6.4Z" fill="#264b3a"/>
-  <path d="M12.5 19v6.5c4.3 3 10.7 3 15 0V19l-7.5 4-7.5-4Z" fill="#315c49"/>
-  <path d="M32 16v8" stroke="#264b3a" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="32" cy="26" r="1.8" fill="#264b3a"/>
-  <text x="48" y="20" fill="#243a30" font-family="Arial,sans-serif" font-size="14" font-weight="700">College Prep</text>
-  <text x="48" y="31" fill="#637268" font-family="Arial,sans-serif" font-size="7" letter-spacing="1.1">FAMILY SCHOLARSHIP PLANNER</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1189 532" role="img" aria-label="Scholarships - Prep My Apps">
+  <image href="/scholarships-prep-my-apps-logo.jpg" width="1189" height="532" preserveAspectRatio="xMidYMid meet"/>
 </svg>

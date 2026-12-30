@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useClerk, SignIn, SignUp } from "@clerk/react";
-import { ArrowRight, Check, CreditCard, GraduationCap, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, CreditCard, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { accountApi, AccountApiError } from "@/lib/account-api";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -34,8 +35,7 @@ export function PublicLanding() {
     <main className="public-landing">
       <header className="public-nav">
         <a className="public-brand" href={basePath || "/"}>
-          <span className="brand-mark"><GraduationCap size={20} /></span>
-          <span><strong>College Prep App</strong><small>FAMILY SCHOLARSHIP PLANNER</small></span>
+          <BrandLogo className="public-brand-logo"/>
         </a>
         <div className="public-nav-actions">
           <Link href="/sign-in" className="public-sign-in">Sign in</Link>
@@ -178,15 +178,15 @@ export function SubscriptionGate({
         body: JSON.stringify({ code }),
       });
       setCode("");
-      setNotice("Testing access is active for this account.");
+      setNotice("Coupon access is active for this account.");
       await refreshStatus();
     } catch (cause) {
       if (cause instanceof AccountApiError && cause.status === 429) {
         setError("Too many attempts. Please wait 15 minutes before trying again.");
       } else if (cause instanceof AccountApiError && cause.code === "testing_access_unavailable") {
-        setError("Testing access is not available right now.");
+        setError("Coupon access is not available right now.");
       } else {
-        setError("That testing code was not accepted. Check it and try again.");
+        setError("That coupon code was not accepted. Check it and try again.");
       }
     } finally {
       setBusy(false);
@@ -216,8 +216,7 @@ export function SubscriptionGate({
     <main className="subscription-page">
       <header className="public-nav">
         <a className="public-brand" href={basePath || "/"}>
-          <span className="brand-mark"><GraduationCap size={20} /></span>
-          <span><strong>College Prep App</strong><small>FAMILY SCHOLARSHIP PLANNER</small></span>
+          <BrandLogo className="public-brand-logo"/>
         </a>
         <button className="public-sign-in" onClick={() => signOut({ redirectUrl: basePath || "/" })}>Sign out</button>
       </header>
@@ -245,21 +244,22 @@ export function SubscriptionGate({
         </button>
 
         <div className="testing-code-panel">
-          <h2>Testing access</h2>
-          <p>Enter a testing code shared by the app owner. Testing access does not create a paid subscription and can be revoked.</p>
+          <h2>Coupon access</h2>
+          <p>Enter a coupon code shared by the app owner. Coupon access does not create a paid subscription and can be revoked.</p>
           <form onSubmit={redeemCode}>
-            <label htmlFor="testing-access-code">Testing code</label>
+            <label htmlFor="coupon-code">Coupon Code</label>
             <div className="testing-code-row">
               <input
-                id="testing-access-code"
+                id="coupon-code"
                 type="password"
                 autoComplete="off"
                 maxLength={200}
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
                 required
+                data-testid="input-coupon-code"
               />
-              <button className="button secondary" type="submit" disabled={busy || !code.trim()}>Apply code</button>
+              <button className="button secondary" type="submit" disabled={busy || !code.trim()} data-testid="button-apply-coupon">Apply coupon</button>
             </div>
           </form>
         </div>
@@ -301,7 +301,7 @@ export function AccountControls({
 
   return (
     <div className="account-controls">
-      <span className="account-access-label">{reason === "test_access" ? "Testing access" : "Subscription active"}</span>
+      <span className="account-access-label">{reason === "test_access" ? "Coupon access" : "Subscription active"}</span>
       {canManageBilling && <button className="top-action" onClick={openPortal} disabled={busy}>{busy ? "Opening…" : "Manage billing"}</button>}
       <button className="top-action" onClick={() => signOut({ redirectUrl: basePath || "/" })}>Sign out</button>
       {message && <span className="account-controls-error" role="status">{message}</span>}
