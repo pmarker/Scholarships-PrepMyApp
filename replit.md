@@ -31,6 +31,8 @@ A private, subscription-gated family workspace for finding scholarships, compari
 - `lib/db/src/schema/college-prep.ts` — account-owned workspace and test-access tables
 - `artifacts/college-prep-app/src/data/college-prep-scholarships.csv` — starter catalog, served only through the authenticated API
 - `scripts/src/seed-college-prep-product.ts` — idempotent Stripe product and monthly price setup
+- `artifacts/api-server/src/lib/resend-email.ts` — transactional email sender using the connected Resend integration
+- `scripts/src/` — `pnpm --filter @workspace/scripts test:college-prep-email` and `pnpm --filter @workspace/scripts send:college-prep-test-email`
 
 ## Architecture decisions
 

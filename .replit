@@ -22,3 +22,11 @@ timeoutMs = 20000
 [userenv]
 
 [userenv.shared]
+
+[userenv.development]
+RESEND_FROM_EMAIL = "Scholarships <no-reply@prepmyapps.com>"
+RESEND_REPLY_TO_EMAIL = "delivery@prepmyapps.com"
+
+[userenv.production]
+RESEND_FROM_EMAIL = "Scholarships <no-reply@prepmyapps.com>"
+RESEND_REPLY_TO_EMAIL = "delivery@prepmyapps.com"
