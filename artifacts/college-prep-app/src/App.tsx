@@ -542,7 +542,7 @@ function WorkspaceApp({
   }
   const shell = (content: ReactNode) => <div className="app-shell">
     <aside className="sidebar">
-      <Link href="/" className="brand" aria-label="Scholarships - Prep My Apps home"><BrandLogo className="sidebar-brand-logo"/></Link>
+      <Link href="/" className="brand" aria-label="Scholarships - Prep My Apps home"><BrandLogo className="sidebar-brand-logo" onDark/></Link>
       <div className="side-caption">YOUR SPACE</div>
       <nav aria-label="Main navigation">{nav.map(n => { const Icon = n.icon; return <Link key={n.href} href={n.href} className={`nav-link ${loc === n.href ? 'is-active' : ''}`} data-testid={`link-nav-${n.label.toLowerCase().replace(/\s/g, '-')}`}><Icon size={17}/><span>{n.label}</span>{n.href === '/digest' && taskCount > 0 && <i>{taskCount}</i>}</Link>; })}</nav>
       <div className="sidebar-bottom"><div className="local-note"><ShieldCheck size={16}/><p><b>Private by design</b><br/>Only this signed-in family account can access the workspace.</p></div><span className="side-foot">A little more organized, together.</span></div>
@@ -796,7 +796,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: "inside" as const,
     logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/scholarships-prep-my-apps-logo.jpg`,
+    logoImageUrl: `${window.location.origin}${basePath}/scholarships-prep-my-apps-logo.png`,
   },
   variables: {
     colorPrimary: "#315c49",
