@@ -20,6 +20,7 @@ export const BillingStatusReason = {
 
 export interface BillingStatus {
   hasAccess: boolean;
+  canManageBilling: boolean;
   reason: BillingStatusReason;
 }
 

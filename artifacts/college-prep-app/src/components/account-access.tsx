@@ -7,7 +7,11 @@ import { accountApi, AccountApiError } from "@/lib/account-api";
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export type AccessReason = "test_access" | "subscription";
-type AccessStatus = { hasAccess: boolean; reason: AccessReason | "payment_required" };
+type AccessStatus = {
+  hasAccess: boolean;
+  canManageBilling: boolean;
+  reason: AccessReason | "payment_required";
+};
 
 export function SignInScreen() {
   return (
@@ -70,7 +74,11 @@ export function PublicLanding() {
   );
 }
 
-export function SubscriptionGate({ children }: { children: (reason: AccessReason) => ReactNode }) {
+export function SubscriptionGate({
+  children,
+}: {
+  children: (reason: AccessReason, canManageBilling: boolean) => ReactNode;
+}) {
   const [status, setStatus] = useState<AccessStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -119,16 +127,42 @@ export function SubscriptionGate({ children }: { children: (reason: AccessReason
   }, [refreshStatus]);
 
   const startCheckout = async () => {
+    const checkoutWindow = window.open("about:blank", "_blank");
+    if (!checkoutWindow) {
+      setError("Your browser blocked the checkout window. Allow pop-ups for this preview and try again.");
+      return;
+    }
+    checkoutWindow.opener = null;
     setBusy(true);
     setError("");
     try {
       const result = await accountApi<{ url: string | null }>("/billing/checkout", { method: "POST" });
       if (!result.url) throw new Error("Checkout did not return a URL.");
-      window.location.assign(result.url);
+      checkoutWindow.location.replace(result.url);
     } catch (cause) {
+      checkoutWindow.close();
       setError(cause instanceof AccountApiError && cause.code === "checkout_not_configured"
         ? "Online checkout is not configured yet. Please try again later."
         : "Checkout could not be started. Please try again.");
+      setBusy(false);
+    }
+  };
+
+  const openPortal = async () => {
+    const portalWindow = window.open("about:blank", "_blank");
+    if (!portalWindow) {
+      setError("Your browser blocked the billing window. Allow pop-ups for this preview and try again.");
+      return;
+    }
+    portalWindow.opener = null;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await accountApi<{ url: string }>("/billing/portal", { method: "POST" });
+      portalWindow.location.replace(result.url);
+    } catch {
+      portalWindow.close();
+      setError("Billing settings could not be opened.");
       setBusy(false);
     }
   };
@@ -173,7 +207,9 @@ export function SubscriptionGate({ children }: { children: (reason: AccessReason
   };
 
   if (loading) return <AccessLoading label="Checking your subscription" />;
-  if (status?.hasAccess && status.reason !== "payment_required") return <>{children(status.reason)}</>;
+  if (status?.hasAccess && status.reason !== "payment_required") {
+    return <>{children(status.reason, status.canManageBilling)}</>;
+  }
 
   const checkoutReturned = new URLSearchParams(window.location.search).get("checkout") === "success";
   return (
@@ -195,6 +231,12 @@ export function SubscriptionGate({ children }: { children: (reason: AccessReason
           {busy ? <LoaderCircle className="spin" size={16} /> : <CreditCard size={16} />}
           Continue to secure checkout
         </button>
+        {status?.canManageBilling && (
+          <button className="button secondary subscription-button" onClick={openPortal} disabled={busy}>
+            <CreditCard size={16} />
+            Manage billing
+          </button>
+        )}
         {checkoutReturned && <p className="access-notice" role="status">Checkout finished. Check access again if your workspace has not opened yet.</p>}
         {notice && <p className="access-notice" role="status">{notice}</p>}
         {error && <p className="access-error" role="alert">{error}</p>}
@@ -227,18 +269,31 @@ export function SubscriptionGate({ children }: { children: (reason: AccessReason
   );
 }
 
-export function AccountControls({ reason }: { reason: AccessReason }) {
+export function AccountControls({
+  reason,
+  canManageBilling,
+}: {
+  reason: AccessReason;
+  canManageBilling: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const { signOut } = useClerk();
 
   const openPortal = async () => {
+    const portalWindow = window.open("about:blank", "_blank");
+    if (!portalWindow) {
+      setMessage("Your browser blocked the billing window. Allow pop-ups for this preview and try again.");
+      return;
+    }
+    portalWindow.opener = null;
     setBusy(true);
     setMessage("");
     try {
       const result = await accountApi<{ url: string }>("/billing/portal", { method: "POST" });
-      window.location.assign(result.url);
+      portalWindow.location.replace(result.url);
     } catch {
+      portalWindow.close();
       setMessage("Billing settings could not be opened.");
       setBusy(false);
     }
@@ -247,7 +302,7 @@ export function AccountControls({ reason }: { reason: AccessReason }) {
   return (
     <div className="account-controls">
       <span className="account-access-label">{reason === "test_access" ? "Testing access" : "Subscription active"}</span>
-      {reason === "subscription" && <button className="top-action" onClick={openPortal} disabled={busy}>{busy ? "Opening…" : "Manage billing"}</button>}
+      {canManageBilling && <button className="top-action" onClick={openPortal} disabled={busy}>{busy ? "Opening…" : "Manage billing"}</button>}
       <button className="top-action" onClick={() => signOut({ redirectUrl: basePath || "/" })}>Sign out</button>
       {message && <span className="account-controls-error" role="status">{message}</span>}
     </div>

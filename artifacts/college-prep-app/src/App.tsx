@@ -210,7 +210,13 @@ const withCurrentCatalog = (base: Store, csv: string): Store => {
 const createStarterStore = (csv: string): Store =>
   withCurrentCatalog({ ...blankStore }, csv);
 
-function WorkspaceApp({ accessReason }: { accessReason: AccessReason }) {
+function WorkspaceApp({
+  accessReason,
+  canManageBilling,
+}: {
+  accessReason: AccessReason;
+  canManageBilling: boolean;
+}) {
   const { signOut } = useClerk();
   const [store, setStore] = useState<Store>(blankStore);
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
@@ -540,7 +546,7 @@ function WorkspaceApp({ accessReason }: { accessReason: AccessReason }) {
       <nav aria-label="Main navigation">{nav.map(n => { const Icon = n.icon; return <Link key={n.href} href={n.href} className={`nav-link ${loc === n.href ? 'is-active' : ''}`} data-testid={`link-nav-${n.label.toLowerCase().replace(/\s/g, '-')}`}><Icon size={17}/><span>{n.label}</span>{n.href === '/digest' && taskCount > 0 && <i>{taskCount}</i>}</Link>; })}</nav>
       <div className="sidebar-bottom"><div className="local-note"><ShieldCheck size={16}/><p><b>Private by design</b><br/>Only this signed-in family account can access the workspace.</p></div><span className="side-foot">A little more organized, together.</span></div>
     </aside>
-    <main className="main-area"><header className="topbar"><div className="mobile-brand"><GraduationCap size={20}/> College Prep</div><div className="crumb">FAMILY WORKSPACE <span>/</span> {activeNav.toUpperCase()}</div><div className="topbar-actions"><span className={`save-indicator ${saveState}`} aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Save failed' : 'Saved'}</span><Link className="top-action" href="/settings"><ShieldCheck size={15}/> Account & privacy</Link><AccountControls reason={accessReason}/></div></header><div className="page-wrap">{content}</div></main>
+      <main className="main-area"><header className="topbar"><div className="mobile-brand"><GraduationCap size={20}/> College Prep</div><div className="crumb">FAMILY WORKSPACE <span>/</span> {activeNav.toUpperCase()}</div><div className="topbar-actions"><span className={`save-indicator ${saveState}`} aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Save failed' : 'Saved'}</span><Link className="top-action" href="/settings"><ShieldCheck size={15}/> Account & privacy</Link><AccountControls reason={accessReason} canManageBilling={canManageBilling}/></div></header><div className="page-wrap">{content}</div></main>
     {toast && <div className="toast" role="status"><CheckCircle2 size={17}/>{toast}</div>}
     {childModal !== false && <ChildEditor initial={childModal} onClose={() => setChildModal(false)} onSave={saveChild}/>}
     {awardModal !== false && <AwardEditor initial={awardModal} onClose={() => setAwardModal(false)} onSave={saveAward}/>}
@@ -837,7 +843,7 @@ function AuthenticatedShell() {
   const { isLoaded, isSignedIn } = useAuth();
   if (!isLoaded) return <div className="auth-loading"><GraduationCap size={24}/><p>Loading account…</p></div>;
   if (!isSignedIn) return <PublicLanding/>;
-  return <SubscriptionGate>{reason => <WorkspaceApp accessReason={reason}/>}</SubscriptionGate>;
+  return <SubscriptionGate>{(reason, canManageBilling) => <WorkspaceApp accessReason={reason} canManageBilling={canManageBilling}/>}</SubscriptionGate>;
 }
 
 function ClerkProviderWithRoutes() {

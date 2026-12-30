@@ -348,10 +348,12 @@ components:
       properties:
         hasAccess:
           type: boolean
+        canManageBilling:
+          type: boolean
         reason:
           type: string
           enum: [test_access, subscription, payment_required]
-      required: [hasAccess, reason]
+      required: [hasAccess, canManageBilling, reason]
     TestingCodeInput:
       type: object
       additionalProperties: false

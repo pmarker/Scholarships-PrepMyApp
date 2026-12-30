@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import {
   collegePrepCodeAttempts,
@@ -9,20 +8,22 @@ import {
 import { getUncachableStripeClient } from "./stripeClient";
 import { isMissingStripeResource } from "./stripeResources";
 
+import {
+  fingerprintTestingCode,
+  hasActiveSubscriptionStatus,
+  isCurrentTestingGrant,
+} from "./billing-policy";
+
 const FREE_CODE_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FREE_CODE_ATTEMPTS = 5;
 
 function currentCodeFingerprint(code: string): string | null {
-  const accessCode = process.env.COLLEGE_PREP_FREE_ACCESS_CODE;
-  const pepper = process.env.CLERK_SECRET_KEY;
-  if (!accessCode || !pepper || process.env.COLLEGE_PREP_FREE_ACCESS_ENABLED === "false") return null;
-  return createHmac("sha256", pepper).update(code).digest("hex");
-}
-
-function safeEqual(left: string, right: string): boolean {
-  const leftBytes = Buffer.from(left);
-  const rightBytes = Buffer.from(right);
-  return leftBytes.length === rightBytes.length && timingSafeEqual(leftBytes, rightBytes);
+  return fingerprintTestingCode(
+    code,
+    process.env.COLLEGE_PREP_FREE_ACCESS_CODE,
+    process.env.CLERK_SECRET_KEY,
+    process.env.COLLEGE_PREP_FREE_ACCESS_ENABLED,
+  );
 }
 
 export async function ensureCollegePrepUser(clerkUserId: string): Promise<void> {
@@ -59,7 +60,7 @@ export async function hasCurrentTestAccess(clerkUserId: string): Promise<boolean
     .where(eq(collegePrepTestAccessGrants.userId, clerkUserId))
     .limit(1);
 
-  return Boolean(grant && safeEqual(grant.codeFingerprint, activeFingerprint));
+  return isCurrentTestingGrant(grant?.codeFingerprint, activeFingerprint);
 }
 
 export async function redeemTestAccessCode(clerkUserId: string, submittedCode: string): Promise<
@@ -90,7 +91,7 @@ export async function redeemTestAccessCode(clerkUserId: string, submittedCode: s
   }
 
   const submittedFingerprint = currentCodeFingerprint(submittedCode);
-  if (!submittedFingerprint || !safeEqual(activeFingerprint, submittedFingerprint)) {
+  if (!submittedFingerprint || !isCurrentTestingGrant(activeFingerprint, submittedFingerprint)) {
     return "invalid";
   }
 
@@ -117,7 +118,7 @@ export async function hasActiveSubscription(clerkUserId: string): Promise<boolea
       status: "active",
       limit: 1,
     });
-    return subscriptions.data.length > 0;
+    return hasActiveSubscriptionStatus(subscriptions.data.map((subscription) => subscription.status));
   } catch (error) {
     // A customer saved from another Stripe account or mode has no subscription here.
     if (isMissingStripeResource(error)) return false;
@@ -142,5 +143,6 @@ export async function requirePaidAccess(clerkUserId: string): Promise<boolean> {
   const testGrant = await hasCurrentTestAccess(clerkUserId);
   if (testGrant) return true;
 
+  // Keep the workspace access check aligned with the billing-status check.
   return hasActiveSubscription(clerkUserId);
 }

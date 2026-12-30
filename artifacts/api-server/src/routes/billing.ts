@@ -70,7 +70,14 @@ router.get("/billing/status", requireAuth, async (req, res): Promise<void> => {
   const userId = req.collegePrepUserId!;
   try {
     await ensureCollegePrepUser(userId);
-    res.json(GetBillingStatusResponse.parse(await getAccessStatus(userId)));
+    const [accessStatus, stripeCustomerId] = await Promise.all([
+      getAccessStatus(userId),
+      getStripeCustomerId(userId),
+    ]);
+    res.json(GetBillingStatusResponse.parse({
+      ...accessStatus,
+      canManageBilling: Boolean(stripeCustomerId),
+    }));
   } catch {
     req.log.warn("Subscription access could not be confirmed.");
     res.status(503).json(apiError("billing_status_unavailable"));
