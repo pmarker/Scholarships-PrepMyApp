@@ -72,6 +72,7 @@ If families later request email reminders, make them opt-in and store each remin
 ## Useful checks
 
 - `pnpm run typecheck` — typecheck workspace packages.
-- `pnpm --filter @workspace/college-prep-app run test` — run scholarship matching, import, and profile tests.
-- `pnpm --filter @workspace/scripts test:college-prep-email` — test the configured Resend From and Reply-To.
+- `pnpm test` — run the College Prep app and API unit suites, including the Resend email tests, before merging task changes. The command exits nonzero if either suite fails and does not require live accounts or external services.
+- `pnpm --filter @workspace/college-prep-app run test:browser` — run the separate Chromium browser suite. It requires Chromium (or `CHROME_BIN` pointing to a Chromium executable) and is not part of the fast unit-test gate.
+- `pnpm --filter @workspace/college-prep-app run test` and `pnpm --filter @workspace/api-server run test` — run each artifact's recursively discovered unit tests on its own.
 - `pnpm --filter @workspace/api-server run build` — build the API service.

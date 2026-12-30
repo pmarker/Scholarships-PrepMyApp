@@ -8,7 +8,7 @@
     "build": "vite build --config vite.config.ts",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/lib/*.test.ts src/lib/*.test.tsx",
+    "test": "tsx --test $(find src tests -type f \\( -name '*.test.js' -o -name '*.test.mjs' -o -name '*.test.ts' -o -name '*.test.tsx' \\) ! -name '*.browser.test.*' -print | sort)",
     "test:browser": "node --test tests/*.browser.test.mjs"
   },
   "devDependencies": {
@@ -74,7 +74,8 @@
     "vaul": "^1.1.2",
     "vite": "catalog:",
     "wouter": "^3.3.5",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "tsx": "catalog:"
   },
   "dependencies": {
     "@clerk/react": "^6.22.4",
