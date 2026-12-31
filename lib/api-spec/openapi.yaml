@@ -353,7 +353,11 @@ components:
         reason:
           type: string
           enum: [test_access, subscription, payment_required]
-      required: [hasAccess, canManageBilling, reason]
+        accessEndsAt:
+          type: ["string", "null"]
+          format: date-time
+          description: Scheduled end of active subscription access, or null when access has no scheduled end.
+      required: [hasAccess, canManageBilling, reason, accessEndsAt]
     TestingCodeInput:
       type: object
       additionalProperties: false

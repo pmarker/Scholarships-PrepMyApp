@@ -10,6 +10,7 @@ import { isMissingStripeResource } from "./stripeResources";
 
 import {
   fingerprintTestingCode,
+  getScheduledAccessEndDate,
   hasActiveSubscriptionStatus,
   isCurrentTestingGrant,
 } from "./billing-policy";
@@ -107,21 +108,35 @@ export async function redeemTestAccessCode(clerkUserId: string, submittedCode: s
   return "granted";
 }
 
-export async function hasActiveSubscription(clerkUserId: string): Promise<boolean> {
+async function getActiveSubscriptionStatus(clerkUserId: string): Promise<{
+  hasAccess: boolean;
+  accessEndsAt: Date | null;
+}> {
   const customerId = await getStripeCustomerId(clerkUserId);
-  if (!customerId) return false;
+  if (!customerId) return { hasAccess: false, accessEndsAt: null };
 
   const stripe = await getUncachableStripeClient();
   try {
     const subscriptions = await stripe.subscriptions.list({
       customer: customerId,
       status: "active",
-      limit: 1,
+      limit: 100,
     });
-    return hasActiveSubscriptionStatus(subscriptions.data.map((subscription) => subscription.status));
+    const accessSubscriptions = subscriptions.data.map((subscription) => ({
+      status: subscription.status,
+      cancel_at_period_end: subscription.cancel_at_period_end,
+      cancel_at: subscription.cancel_at,
+      current_period_end: subscription.items.data.length
+        ? Math.max(...subscription.items.data.map((item) => item.current_period_end))
+        : null,
+    }));
+    return {
+      hasAccess: hasActiveSubscriptionStatus(subscriptions.data.map((subscription) => subscription.status)),
+      accessEndsAt: getScheduledAccessEndDate(accessSubscriptions),
+    };
   } catch (error) {
     // A customer saved from another Stripe account or mode has no subscription here.
-    if (isMissingStripeResource(error)) return false;
+    if (isMissingStripeResource(error)) return { hasAccess: false, accessEndsAt: null };
     throw error;
   }
 }
@@ -129,14 +144,16 @@ export async function hasActiveSubscription(clerkUserId: string): Promise<boolea
 export async function getAccessStatus(clerkUserId: string): Promise<{
   hasAccess: boolean;
   reason: "test_access" | "subscription" | "payment_required";
+  accessEndsAt: Date | null;
 }> {
   if (await hasCurrentTestAccess(clerkUserId)) {
-    return { hasAccess: true, reason: "test_access" };
+    return { hasAccess: true, reason: "test_access", accessEndsAt: null };
   }
-  if (await hasActiveSubscription(clerkUserId)) {
-    return { hasAccess: true, reason: "subscription" };
+  const subscriptionStatus = await getActiveSubscriptionStatus(clerkUserId);
+  if (subscriptionStatus.hasAccess) {
+    return { hasAccess: true, reason: "subscription", accessEndsAt: subscriptionStatus.accessEndsAt };
   }
-  return { hasAccess: false, reason: "payment_required" };
+  return { hasAccess: false, reason: "payment_required", accessEndsAt: null };
 }
 
 export async function requirePaidAccess(clerkUserId: string): Promise<boolean> {
@@ -144,5 +161,5 @@ export async function requirePaidAccess(clerkUserId: string): Promise<boolean> {
   if (testGrant) return true;
 
   // Keep the workspace access check aligned with the billing-status check.
-  return hasActiveSubscription(clerkUserId);
+  return (await getActiveSubscriptionStatus(clerkUserId)).hasAccess;
 }

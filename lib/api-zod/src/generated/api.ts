@@ -23,7 +23,8 @@ export const HealthCheckResponse = zod.object({
 export const GetBillingStatusResponse = zod.object({
   "hasAccess": zod.boolean(),
   "canManageBilling": zod.boolean(),
-  "reason": zod.enum(['test_access', 'subscription', 'payment_required'])
+  "reason": zod.enum(['test_access', 'subscription', 'payment_required']),
+  "accessEndsAt": zod.coerce.date().nullable()
 })
 
 

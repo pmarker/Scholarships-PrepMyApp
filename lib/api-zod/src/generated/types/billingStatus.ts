@@ -11,4 +11,5 @@ export interface BillingStatus {
   hasAccess: boolean;
   canManageBilling: boolean;
   reason: BillingStatusReason;
+  accessEndsAt: Date | null;
 }

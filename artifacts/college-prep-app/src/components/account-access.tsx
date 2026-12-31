@@ -12,6 +12,7 @@ type AccessStatus = {
   hasAccess: boolean;
   canManageBilling: boolean;
   reason: AccessReason | "payment_required";
+  accessEndsAt: string | null;
 };
 
 export function SignInScreen() {
@@ -77,7 +78,7 @@ export function PublicLanding() {
 export function SubscriptionGate({
   children,
 }: {
-  children: (reason: AccessReason, canManageBilling: boolean) => ReactNode;
+  children: (reason: AccessReason, canManageBilling: boolean, accessEndsAt: string | null) => ReactNode;
 }) {
   const [status, setStatus] = useState<AccessStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -208,7 +209,7 @@ export function SubscriptionGate({
 
   if (loading) return <AccessLoading label="Checking your subscription" />;
   if (status?.hasAccess && status.reason !== "payment_required") {
-    return <>{children(status.reason, status.canManageBilling)}</>;
+    return <>{children(status.reason, status.canManageBilling, status.accessEndsAt)}</>;
   }
 
   const checkoutReturned = new URLSearchParams(window.location.search).get("checkout") === "success";
@@ -272,9 +273,11 @@ export function SubscriptionGate({
 export function AccountControls({
   reason,
   canManageBilling,
+  accessEndsAt,
 }: {
   reason: AccessReason;
   canManageBilling: boolean;
+  accessEndsAt: string | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -303,6 +306,7 @@ export function AccountControls({
     <div className="account-controls">
       <span className="account-access-label">{reason === "test_access" ? "Coupon access" : "Subscription active"}</span>
       {canManageBilling && <button className="top-action" onClick={openPortal} disabled={busy}>{busy ? "Opening…" : "Manage billing"}</button>}
+      {accessEndsAt && <span className="access-end-date">Access ends {new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(new Date(accessEndsAt))}</span>}
       <button className="top-action" onClick={() => signOut({ redirectUrl: basePath || "/" })}>Sign out</button>
       {message && <span className="account-controls-error" role="status">{message}</span>}
     </div>

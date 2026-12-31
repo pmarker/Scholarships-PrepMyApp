@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   fingerprintTestingCode,
+  getScheduledAccessEndDate,
   hasActiveSubscriptionStatus,
   isCurrentTestingGrant,
 } from "./billing-policy.ts";
@@ -12,6 +13,32 @@ test("only an active Stripe subscription grants paid access", () => {
   assert.equal(hasActiveSubscriptionStatus(["canceled", "incomplete", "past_due"]), false);
   assert.equal(hasActiveSubscriptionStatus(["trialing"]), false);
   assert.equal(hasActiveSubscriptionStatus(["active"]), true);
+});
+
+test("scheduled cancellation reports its effective end while the subscription is active", () => {
+  const endDate = getScheduledAccessEndDate([{
+    status: "active",
+    cancel_at_period_end: true,
+    cancel_at: null,
+    current_period_end: 1_800_000_000,
+  }]);
+
+  assert.equal(endDate?.toISOString(), new Date(1_800_000_000 * 1000).toISOString());
+});
+
+test("cancellation end is hidden when access remains active or the subscription ended", () => {
+  assert.equal(getScheduledAccessEndDate([{
+    status: "active",
+    cancel_at_period_end: false,
+    cancel_at: null,
+    current_period_end: 1_800_000_000,
+  }]), null);
+  assert.equal(getScheduledAccessEndDate([{
+    status: "canceled",
+    cancel_at_period_end: true,
+    cancel_at: null,
+    current_period_end: 1_800_000_000,
+  }]), null);
 });
 
 test("rotating the configured testing code invalidates an existing grant", () => {

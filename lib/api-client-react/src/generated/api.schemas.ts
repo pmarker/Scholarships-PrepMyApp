@@ -22,6 +22,7 @@ export interface BillingStatus {
   hasAccess: boolean;
   canManageBilling: boolean;
   reason: BillingStatusReason;
+  accessEndsAt: string | null;
 }
 
 export interface TestingCodeInput {

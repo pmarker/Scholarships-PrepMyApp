@@ -692,6 +692,7 @@ textarea{resize:vertical;line-height:1.5}input:focus,textarea:focus,select:focus
 .account-controls .top-action{border:0;background:transparent;cursor:pointer;font:600 10px var(--app-font-sans)}
 .account-controls .top-action:disabled{opacity:.55;cursor:wait}
 .account-controls-error{font-size:9px;color:#8a4337}
+.access-end-date{font-size:10px;color:#765f3d;white-space:nowrap}
 .topbar-actions{display:flex;align-items:center;gap:12px}
 .save-indicator{font:9px var(--app-font-mono);color:#64736a}
 .save-indicator.saving{color:#80673b}
