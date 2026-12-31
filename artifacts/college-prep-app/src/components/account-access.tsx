@@ -252,8 +252,10 @@ export function SubscriptionGate({
             <div className="testing-code-row">
               <input
                 id="coupon-code"
-                type="password"
+                type="text"
                 autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 maxLength={200}
                 value={code}
                 onChange={(event) => setCode(event.target.value)}

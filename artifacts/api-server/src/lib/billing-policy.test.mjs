@@ -51,6 +51,16 @@ test("rotating the configured testing code invalidates an existing grant", () =>
   assert.equal(isCurrentTestingGrant(originalGrant, rotatedCode), false);
 });
 
+test("FreeCollege matches the configured code for a current free-access grant", () => {
+  const activeFingerprint = fingerprintTestingCode("FreeCollege", "FreeCollege", pepper, "true");
+  const submittedFingerprint = fingerprintTestingCode("FreeCollege", "FreeCollege", pepper, "true");
+  const wrongCodeFingerprint = fingerprintTestingCode("freecollege", "FreeCollege", pepper, "true");
+
+  assert.ok(activeFingerprint);
+  assert.equal(isCurrentTestingGrant(submittedFingerprint, activeFingerprint), true);
+  assert.equal(isCurrentTestingGrant(wrongCodeFingerprint, activeFingerprint), false);
+});
+
 test("testing access fails closed when disabled or unconfigured", () => {
   assert.equal(fingerprintTestingCode("a-code", undefined, pepper, "true"), null);
   assert.equal(fingerprintTestingCode("a-code", "a-code", pepper, "false"), null);
