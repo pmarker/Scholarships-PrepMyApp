@@ -34,6 +34,7 @@ A private, subscription-gated family workspace for finding scholarships, compari
 - `artifacts/api-server/src/lib/resend-email.ts` — transactional email sender using the connected Resend integration
 - `scripts/src/` — `pnpm --filter @workspace/scripts test:college-prep-email` and `pnpm --filter @workspace/scripts send:college-prep-test-email`
 - `ARCHITECTURE.md` — high-level service/data-flow overview and checklist/deadline recommendations
+- `SITE_ADMIN_GUIDE.md` — integration administration links, monitored mailboxes, and confirmed DNS/hosting responsibilities
 
 ## Architecture decisions
 
