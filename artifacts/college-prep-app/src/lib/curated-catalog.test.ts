@@ -6,6 +6,10 @@ import {
   findInterestMatches,
   matchesAllowedValue,
   matchesExactAllowedValue,
+  matchesProfileFitFilter,
+  getEssayRequirementStatus,
+  hasEssayRequirementMention,
+  hasMajorSpecificRequirement,
   missingProfileTraits,
   normalizeCountryEligibility,
   normalizeCountyEligibility,
@@ -152,6 +156,26 @@ test('scholarship list hides awards disqualified for every visible profile', () 
   assert.equal(shouldShowAwardForProfiles(['not qualified', 'not qualified']), false);
   assert.equal(shouldShowAwardForProfiles(['not qualified', 'unknown']), true);
   assert.equal(shouldShowAwardForProfiles(['not qualified', 'qualified']), true);
+});
+
+test('profile fit filters distinguish qualified matches from profiles needing review', () => {
+  assert.equal(matchesProfileFitFilter(['qualified', 'not qualified'], 'entered-criteria'), true);
+  assert.equal(matchesProfileFitFilter(['unknown', 'not qualified'], 'review'), true);
+  assert.equal(matchesProfileFitFilter(['not qualified'], 'entered-criteria'), false);
+  assert.equal(matchesProfileFitFilter(['not qualified'], 'review'), false);
+  assert.equal(matchesProfileFitFilter(['unknown'], 'potential'), true);
+});
+
+test('application requirement filters detect essays and field-specific study without guessing from blank data', () => {
+  assert.equal(hasEssayRequirementMention({ eligibility: '', requirements: 'Submit a personal essay.', checklistItems: '' }), true);
+  assert.equal(hasEssayRequirementMention({ eligibility: '', requirements: 'Transcript and recommendation required.', checklistItems: '' }), false);
+  assert.equal(getEssayRequirementStatus({ eligibility: '', requirements: 'Submit an essay and transcript.', checklistItems: '' }), 'required-or-requested');
+  assert.equal(getEssayRequirementStatus({ eligibility: '', requirements: 'No essay is required.', checklistItems: '' }), 'optional');
+  assert.equal(getEssayRequirementStatus({ eligibility: '', requirements: 'Transcript and recommendation required.', checklistItems: '' }), 'not-listed');
+  assert.equal(hasMajorSpecificRequirement({ major: 'Engineering', eligibility: '', requirements: '', checklistItems: '' }), true);
+  assert.equal(hasMajorSpecificRequirement({ major: 'Any undergraduate major', eligibility: '', requirements: '', checklistItems: '' }), false);
+  assert.equal(hasMajorSpecificRequirement({ major: '', eligibility: '', requirements: 'Applicant must be pursuing a degree in nursing.', checklistItems: '' }), true);
+  assert.equal(hasMajorSpecificRequirement({ major: '', eligibility: '', requirements: '', checklistItems: '' }), false);
 });
 
 test('application checklists create one set per child and avoid duplicate tasks', () => {

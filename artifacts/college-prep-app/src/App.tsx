@@ -12,7 +12,7 @@ import { directoryAreaStatus, normalizeChildLocation } from './lib/local-foundat
 import { localFoundationDirectories } from './lib/local-foundation-directories';
 import { importCsvRows, mapCsvHeaders, parseCsv, type CsvImportResult, type ScholarshipAward } from './lib/scholarship-import';
 import { CURATED_CATALOG_VERSION, importCuratedCatalog } from './lib/curated-catalog';
-import { createChecklistTasks, findInterestMatches, matchesAllowedValue, matchesExactAllowedValue, missingProfileTraits, normalizeCountryEligibility, normalizeCountyEligibility, normalizeDistrictEligibility, normalizeGradeEligibility, normalizeStateEligibility, parseChecklistItems, shouldShowAwardForProfiles, shouldShowUpcomingAward } from './lib/eligibility-matching';
+import { createChecklistTasks, findInterestMatches, getEssayRequirementStatus, hasMajorSpecificRequirement, matchesAllowedValue, matchesExactAllowedValue, matchesProfileFitFilter, missingProfileTraits, normalizeCountryEligibility, normalizeCountyEligibility, normalizeDistrictEligibility, normalizeGradeEligibility, normalizeStateEligibility, parseChecklistItems, shouldShowAwardForProfiles, shouldShowUpcomingAward } from './lib/eligibility-matching';
 
 type Child = { id: string; name: string; grade: string; gpa: string; state: string; country: string; major: string; interests: string; activities: string; traits: string; county?: string; schoolDistrict?: string };
 type Award = ScholarshipAward & { applicationNeededFor?: string[] };
@@ -239,8 +239,12 @@ function WorkspaceApp({
   const [pasteUrls, setPasteUrls] = useState('');
   const [query, setQuery] = useState('');
   const [filterChild, setFilterChild] = useState('all');
+  const [filterProfileFit, setFilterProfileFit] = useState('potential');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterInterest, setFilterInterest] = useState('all');
+  const [filterEssay, setFilterEssay] = useState('all');
+  const [filterMajor, setFilterMajor] = useState('all');
+  const [filterDeadline, setFilterDeadline] = useState('all');
   const [sort, setSort] = useState('deadline');
   const [activeAward, setActiveAward] = useState('');
   const [taskChild, setTaskChild] = useState<Record<string, string>>({});
@@ -326,7 +330,8 @@ function WorkspaceApp({
   const taskCount = store.tasks.filter(t => !t.done).length;
 
   const matches = (award: Award, child: Child) => {
-    const reasons: string[] = [], checks: string[] = [], unknown: string[] = [];
+    const reasons: string[] = [], checks: string[] = [], unknown: string[] = [], structuredUnknown: string[] = [];
+    const addStructuredUnknown = (note: string) => { unknown.push(note); structuredUnknown.push(note); };
     const structured = [
       { label: 'Country', allowed: award.countries, actual: child.country, normalize: normalizeCountryEligibility, exact: true },
       { label: 'State', allowed: award.states, actual: child.state, normalize: normalizeStateEligibility, exact: true },
@@ -335,37 +340,39 @@ function WorkspaceApp({
       { label: 'Grade', allowed: award.grades, actual: child.grade, normalize: normalizeGradeEligibility },
       { label: 'Major', allowed: award.major, actual: child.major, normalize: (value: string) => normalize(value) },
     ];
-    if (!structured.some(item => item.allowed.trim()) && !award.gpa.trim() && !award.traits.trim()) unknown.push('No structured eligibility criteria entered for this award');
+    if (!structured.some(item => item.allowed.trim()) && !award.gpa.trim() && !award.traits.trim()) addStructuredUnknown('No structured eligibility criteria entered for this award');
     structured.forEach(({ label, allowed, actual, normalize: normalizeValue, exact }) => {
       if (!allowed.trim()) return;
       if (label === 'Major' && /^(all|any)\b/i.test(allowed.trim())) return;
-      if (!actual.trim()) unknown.push(`Add ${label.toLowerCase()} to ${child.name}'s profile`);
+      if (!actual.trim()) addStructuredUnknown(`Add ${label.toLowerCase()} to ${child.name}'s profile`);
       else {
         const match = exact
           ? matchesExactAllowedValue(actual, allowed, normalizeValue)
           : matchesAllowedValue(actual, allowed, normalizeValue);
-        if (!match && label === 'Major') unknown.push(`Confirm whether ${actual} meets the listed field requirement: ${allowed}`);
+        if (!match && label === 'Major') addStructuredUnknown(`Confirm whether ${actual} meets the listed field requirement: ${allowed}`);
         else if (!match) reasons.push(`${label}: ${actual} does not match ${allowed}`);
         else checks.push(`${label}: ${actual} matches the listed criteria`);
       }
     });
     if (award.gpa.trim()) {
       const required = Number(award.gpa), actual = Number(child.gpa);
-      if (!child.gpa) unknown.push(`Add GPA to ${child.name}'s profile`);
-      else if (Number.isNaN(required) || Number.isNaN(actual)) unknown.push('GPA requirement or profile value could not be compared');
+      if (!child.gpa) addStructuredUnknown(`Add GPA to ${child.name}'s profile`);
+      else if (Number.isNaN(required) || Number.isNaN(actual)) addStructuredUnknown('GPA requirement or profile value could not be compared');
       else if (actual < required) reasons.push(`GPA ${child.gpa} is below ${award.gpa}`);
       else checks.push(`GPA ${child.gpa} meets the listed minimum`);
     }
     if (award.traits.trim()) {
-      if (!child.traits.trim()) unknown.push(`Confirm the eligibility traits on ${child.name}'s profile`);
+      if (!child.traits.trim()) addStructuredUnknown(`Confirm the eligibility traits on ${child.name}'s profile`);
       else {
         const missing = missingProfileTraits(award.traits, child.traits);
-        if (missing.length) unknown.push(`Confirm these traits for ${child.name}: ${missing.join(', ')}`);
+        if (missing.length) addStructuredUnknown(`Confirm these traits for ${child.name}: ${missing.join(', ')}`);
         else checks.push('Listed eligibility traits appear in the profile');
       }
     }
     if (award.eligibility.trim() || award.requirements.trim()) unknown.push('Free-text eligibility and requirements need your review');
-    return { status: reasons.length ? 'not qualified' : unknown.length ? 'unknown' : 'qualified', reasons: [...checks, ...reasons, ...unknown] };
+    const status = reasons.length ? 'not qualified' : unknown.length ? 'unknown' : 'qualified';
+    const structuredStatus = reasons.length ? 'not qualified' : structuredUnknown.length ? 'unknown' : checks.length ? 'qualified' : 'unknown';
+    return { status, structuredStatus, reasons: [...checks, ...reasons, ...unknown] };
   };
   const visibleAwards = useMemo(() => store.awards.filter(a => {
     const q = query.toLowerCase();
@@ -379,12 +386,26 @@ function WorkspaceApp({
           : filterStatus === 'application-needed' && Boolean(a.applicationNeededFor?.length));
     const interestChildren = filterChild === 'all' ? children : children.filter(child => child.id === filterChild);
     const interestMatch = filterInterest === 'all' || interestChildren.some(child => interestMatchesAward(a, child).length > 0);
-    return textMatch && childMatch && statusMatch && interestMatch;
+    const profileStatuses = interestChildren.map(child => matches(a, child).status);
+    const profileFitStatuses = filterProfileFit === 'entered-criteria'
+      ? interestChildren.map(child => matches(a, child).structuredStatus)
+      : profileStatuses;
+    const profileFitMatch = filterProfileFit === 'potential'
+      ? childMatch
+      : matchesProfileFitFilter(profileFitStatuses, filterProfileFit);
+    const essayStatus = getEssayRequirementStatus(a);
+    const essayMatch = filterEssay === 'all'
+      || essayStatus === filterEssay;
+    const majorSpecific = hasMajorSpecificRequirement(a);
+    const majorMatch = filterMajor === 'all'
+      || (filterMajor === 'specific' ? majorSpecific : !majorSpecific);
+    const deadlineMatch = filterDeadline === 'all' || Boolean(a.deadline && a.deadline >= today());
+    return textMatch && profileFitMatch && statusMatch && interestMatch && essayMatch && majorMatch && deadlineMatch;
   }).sort((a, b) => {
     if (sort === 'amount') return Number(b.amount.replace(/[,$\s]/g, '') || 0) - Number(a.amount.replace(/[,$\s]/g, '') || 0);
     if (sort === 'effort') return (Number(a.effort) || 99) - (Number(b.effort) || 99);
     return (a.deadline || '9999').localeCompare(b.deadline || '9999');
-  }), [store.awards, query, filterChild, filterStatus, filterInterest, sort, children]);
+  }), [store.awards, query, filterChild, filterProfileFit, filterStatus, filterInterest, filterEssay, filterMajor, filterDeadline, sort, children]);
 
   const saveChild = (c: Child) => {
     const updated = c.id ? children.map(x => x.id === c.id ? { ...x, ...c } : x) : [...children, { ...c, id: uid() }];
@@ -582,12 +603,16 @@ function WorkspaceApp({
       </div>
       <div className="toolbar"><div className="searchbox"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name, sponsor or keywords" aria-label="Search awards" data-testid="input-search-awards"/></div>
         <label className="select-wrap"><Users size={15}/><select value={filterChild} onChange={e => setFilterChild(e.target.value)} aria-label="Filter by child"><option value="all">All children</option>{children.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}</select><ChevronDown size={14}/></label>
+        <label className="select-wrap"><CheckCircle2 size={15}/><select value={filterProfileFit} onChange={e => setFilterProfileFit(e.target.value)} aria-label="Filter by profile match" disabled={!children.length} data-testid="filter-profile-match"><option value="potential">Potential profile matches</option><option value="entered-criteria">Matches entered criteria</option><option value="review">Needs profile review</option></select><ChevronDown size={14}/></label>
         <label className="select-wrap"><Filter size={15}/><select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} aria-label="Filter awards"><option value="all">All records</option><option value="application-needed">Application needed</option><option value="unverified">Unverified</option><option value="flags">Safety flags</option></select><ChevronDown size={14}/></label>
          <label className="select-wrap"><Heart size={15}/><select value={filterInterest} onChange={e => setFilterInterest(e.target.value)} aria-label="Filter by profile interests" disabled={!children.length}><option value="all">All interest fits</option><option value="matching">Profile interest matches</option></select><ChevronDown size={14}/></label>
+        <label className="select-wrap"><FileText size={15}/><select value={filterEssay} onChange={e => setFilterEssay(e.target.value)} aria-label="Filter by essay requirements" data-testid="filter-essay-requirement"><option value="all">Any essay status</option><option value="required-or-requested">Essay required or requested</option><option value="optional">Essay optional / not required</option><option value="not-listed">No essay listed</option></select><ChevronDown size={14}/></label>
+        <label className="select-wrap"><GraduationCap size={15}/><select value={filterMajor} onChange={e => setFilterMajor(e.target.value)} aria-label="Filter by major requirements" data-testid="filter-major-requirement"><option value="all">Any major requirement</option><option value="specific">Specific major or study</option><option value="not-specific">No major requirement listed</option></select><ChevronDown size={14}/></label>
+        <label className="select-wrap"><CalendarDays size={15}/><select value={filterDeadline} onChange={e => setFilterDeadline(e.target.value)} aria-label="Filter by deadline" data-testid="filter-upcoming-deadline"><option value="all">All deadlines</option><option value="upcoming">Upcoming only</option></select><ChevronDown size={14}/></label>
         <label className="select-wrap"><ArrowDownUp size={15}/><select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort awards"><option value="deadline">Deadline soon</option><option value="amount">Largest amount</option><option value="effort">Lowest effort</option></select><ChevronDown size={14}/></label>
         <button className="button subtle" onClick={removeExpired}><Trash2 size={15}/> Remove expired</button>
       </div>
-      <p className="tiny-help eligibility-filter-note">Awards marked “not qualified” for the selected student are hidden. When viewing all students, an award stays visible if at least one profile is qualified or still needs review.</p>
+      <p className="tiny-help eligibility-filter-note">Awards marked “not qualified” for the selected student are hidden. “Matches entered criteria” means the entered structured criteria fit; review free-text requirements on the sponsor page before relying on a match. Essay and major filters use saved listing details; “No essay listed” or “No major requirement listed” means the listing may be incomplete, not that the sponsor has no such requirement.</p>
        {visibleAwards.length ? <div className="award-list">{visibleAwards.map(a => <AwardCard key={a.id} award={a} children={children} matches={matches} toggleApplicationNeeded={toggleApplicationNeeded} tasks={store.tasks.filter(t => t.awardId === a.id)} materials={store.materials} active={activeAward === a.id} onToggle={() => setActiveAward(activeAward === a.id ? '' : a.id)} onEdit={() => setAwardModal(a)} onDelete={() => { if (window.confirm(`Remove ${a.name}?`)) { patch('awards', store.awards.filter(x => x.id !== a.id)); patch('tasks', store.tasks.filter(t => t.awardId === a.id)); } }} onVerify={() => confirmPageVisit(a)} generateChecklist={generateChecklist} taskChild={taskChild[a.id] || children[0]?.id || ''} setTaskChild={id => setTaskChild({ ...taskChild, [a.id]: id })} taskText={taskText[a.id] || ''} setTaskText={v => setTaskText({ ...taskText, [a.id]: v })} addTask={() => addTask(a.id)} toggleTask={toggleTask} removeTask={id => patch('tasks', store.tasks.filter(t => t.id !== id))} attachMaterial={attachMaterial}/>)}</div> : <Empty title={store.awards.length ? 'No awards match those filters' : 'Your shelf is ready'} text={store.awards.length ? filterInterest === 'matching' ? 'No saved awards match these interests. Add interest areas to awards or adjust the profile interests.' : 'Try another search or loosen a filter.' : 'Import a CSV, paste a link you found, or add an award by hand. There are no active starter listings yet.'} action={!store.awards.length ? <button className="button primary" onClick={() => setAwardModal(null)}><Plus size={15}/> Add your first award</button> : undefined}/>}
       <section className="directory-section" aria-labelledby="directory-heading">
         <div className="section-title directory-heading"><div><span className="eyebrow">KEEP SEARCHING</span><h2 id="directory-heading" className="font-editorial">Scholarship directories</h2></div></div>

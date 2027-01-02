@@ -124,6 +124,42 @@ export const shouldShowAwardForProfiles = (matchStatuses: string[]) =>
 
 export const shouldShowUpcomingAward = shouldShowAwardForProfiles;
 
+export const matchesProfileFitFilter = (statuses: string[], filter: string) => {
+  if (filter === 'entered-criteria') return statuses.includes('qualified');
+  if (filter === 'review') return statuses.includes('unknown');
+  return shouldShowAwardForProfiles(statuses);
+};
+
+type ApplicationRequirementFields = {
+  major: string;
+  eligibility: string;
+  requirements: string;
+  checklistItems: string;
+};
+
+export const hasEssayRequirementMention = (award: Pick<ApplicationRequirementFields, 'eligibility' | 'requirements' | 'checklistItems'>) =>
+  /\b(?:essay|personal statement|written response|writing sample)\b/i.test(
+    `${award.eligibility}\n${award.requirements}\n${award.checklistItems}`,
+  );
+
+export const getEssayRequirementStatus = (award: Pick<ApplicationRequirementFields, 'eligibility' | 'requirements' | 'checklistItems'>) => {
+  const details = `${award.eligibility}\n${award.requirements}\n${award.checklistItems}`;
+  if (/\b(?:no|not|isn't|is not|without)\b[^.\n]{0,40}\b(?:essay|personal statement|written response|writing sample)\b[^.\n]{0,30}\b(?:required|needed|mandatory)\b/i.test(details)
+    || /\b(?:essay|personal statement|written response|writing sample)\b[^.\n]{0,30}\b(?:optional|not required|not needed|not mandatory)\b/i.test(details)) {
+    return 'optional';
+  }
+  return hasEssayRequirementMention(award) ? 'required-or-requested' : 'not-listed';
+};
+
+export const hasMajorSpecificRequirement = (award: ApplicationRequirementFields) => {
+  const structuredMajor = award.major.trim();
+  if (structuredMajor && !/^(all|any)\b/i.test(structuredMajor)) return true;
+
+  const details = `${award.eligibility}\n${award.requirements}\n${award.checklistItems}`;
+  return /\b(?:must|must be|required|requires|intended|plan(?:s|ning)? to|pursu(?:e|ing)|enroll(?:ed|ment)?|degree in|study in)\b[^.\n]{0,100}\b(?:major|field of study|degree|program)\b/i.test(details)
+    || /\b(?:major|field of study|degree|program)\b[^.\n]{0,100}\b(?:required|must|requirement|pursuing|enrolled in)\b/i.test(details);
+};
+
 export const parseChecklistItems = (value: string) =>
   value.split(/\n|;|•/).map(item => item.replace(/^\s*[-*]\s*/, '').trim()).filter(Boolean);
 
