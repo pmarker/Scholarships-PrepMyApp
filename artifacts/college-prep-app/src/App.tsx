@@ -12,7 +12,7 @@ import { directoryAreaStatus, normalizeChildLocation } from './lib/local-foundat
 import { localFoundationDirectories } from './lib/local-foundation-directories';
 import { importCsvRows, mapCsvHeaders, parseCsv, type CsvImportResult, type ScholarshipAward } from './lib/scholarship-import';
 import { CURATED_CATALOG_VERSION, importCuratedCatalog } from './lib/curated-catalog';
-import { createChecklistTasks, findInterestMatches, getEssayRequirementStatus, hasMajorSpecificRequirement, matchesAllowedValue, matchesExactAllowedValue, matchesProfileFitFilter, missingProfileTraits, normalizeCountryEligibility, normalizeCountyEligibility, normalizeDistrictEligibility, normalizeGradeEligibility, normalizeStateEligibility, parseChecklistItems, shouldShowAwardForProfiles, shouldShowUpcomingAward } from './lib/eligibility-matching';
+import { canAddToApplicationList, createChecklistTasks, findInterestMatches, getDeadlineReminder, getEssayRequirementStatus, hasMajorSpecificRequirement, matchesAllowedValue, matchesExactAllowedValue, matchesProfileFitFilter, missingProfileTraits, normalizeCountryEligibility, normalizeCountyEligibility, normalizeDistrictEligibility, normalizeGradeEligibility, normalizeStateEligibility, parseChecklistItems, shouldShowAwardForProfiles } from './lib/eligibility-matching';
 
 type Child = { id: string; name: string; grade: string; gpa: string; state: string; country: string; major: string; interests: string; activities: string; traits: string; county?: string; schoolDistrict?: string };
 type Award = ScholarshipAward & { applicationNeededFor?: string[] };
@@ -28,6 +28,7 @@ const interestMatchesAward = (award: Award, child: Child) =>
   findInterestMatches(child.interests, [award.interests, award.major, award.name, award.eligibility, award.requirements]);
 const nav = [
   { href: '/', label: 'Overview', icon: Home }, { href: '/scholarships', label: 'Scholarships', icon: Bookmark },
+  { href: '/to-do', label: 'Apply list', icon: ClipboardList },
   { href: '/children', label: 'Children', icon: Users }, { href: '/materials', label: 'Materials', icon: FileText },
   { href: '/digest', label: 'Weekly digest', icon: CalendarDays }, { href: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -328,6 +329,7 @@ function WorkspaceApp({
   const children = store.children;
   const directoryProfile = children.find(c => c.id === filterChild);
   const taskCount = store.tasks.filter(t => !t.done).length;
+  const applicationListCount = store.awards.reduce((count, award) => count + (award.applicationNeededFor?.length || 0), 0);
 
   const matches = (award: Award, child: Child) => {
     const reasons: string[] = [], checks: string[] = [], unknown: string[] = [], structuredUnknown: string[] = [];
@@ -444,8 +446,9 @@ function WorkspaceApp({
     const child = children.find(item => item.id === childId);
     if (!award || !child) return;
     const isMarked = award.applicationNeededFor?.includes(childId) || false;
-    if (!isMarked && matches(award, child).status !== 'qualified') {
-      setToast('Only qualified matches can be marked as application needed');
+    const matchStatus = matches(award, child).status;
+    if (!isMarked && !canAddToApplicationList(matchStatus)) {
+      setToast('This profile has a listed disqualifying criterion; the award was not added');
       return;
     }
     patch('awards', store.awards.map(item => item.id !== awardId ? item : {
@@ -454,7 +457,11 @@ function WorkspaceApp({
         ? (item.applicationNeededFor || []).filter(id => id !== childId)
         : [...(item.applicationNeededFor || []), childId],
     }));
-    setToast(isMarked ? `Removed ${child.name} from application needed` : `Added for ${child.name}: application needed`);
+    setToast(isMarked
+      ? `Removed ${child.name} from your application list`
+      : matchStatus === 'qualified'
+        ? `Added ${child.name}'s application to your list`
+        : `Added for ${child.name}; eligibility still needs review`);
   };
   const removeExpired = () => {
     const keep = store.awards.filter(a => !a.deadline || a.deadline >= today());
@@ -492,10 +499,17 @@ function WorkspaceApp({
     setMaterialModal(false); setToast(m.id ? 'Material updated' : 'Material saved');
   };
   const toggleTask = (id: string) => patch('tasks', store.tasks.map(t => t.id === id ? { ...t, done: !t.done } : t));
+  const addTaskFor = (awardId: string, childId: string, text: string) => {
+    const value = text.trim();
+    if (!value || !children.some(child => child.id === childId) || !store.awards.some(award => award.id === awardId)) return;
+    patch('tasks', [...store.tasks, { id: uid(), awardId, childId, text: value, done: false }]);
+    setToast('Checklist step added');
+  };
   const addTask = (awardId: string) => {
     const childId = taskChild[awardId] || children[0]?.id, text = taskText[awardId]?.trim();
     if (!childId || !text) return;
-    patch('tasks', [...store.tasks, { id: uid(), awardId, childId, text, done: false }]); setTaskText(v => ({ ...v, [awardId]: '' }));
+    addTaskFor(awardId, childId, text);
+    setTaskText(v => ({ ...v, [awardId]: '' }));
   };
   const generateChecklist = (awardId: string, childId: string) => {
     const award = store.awards.find(item => item.id === awardId);
@@ -567,7 +581,7 @@ function WorkspaceApp({
     <aside className="sidebar">
       <Link href="/" className="brand" aria-label="Scholarships - Prep My Apps home"><BrandLogo className="sidebar-brand-logo" onDark/></Link>
       <div className="side-caption">YOUR SPACE</div>
-      <nav aria-label="Main navigation">{nav.map(n => { const Icon = n.icon; return <Link key={n.href} href={n.href} className={`nav-link ${loc === n.href ? 'is-active' : ''}`} data-testid={`link-nav-${n.label.toLowerCase().replace(/\s/g, '-')}`}><Icon size={17}/><span>{n.label}</span>{n.href === '/digest' && taskCount > 0 && <i>{taskCount}</i>}</Link>; })}</nav>
+      <nav aria-label="Main navigation">{nav.map(n => { const Icon = n.icon; const badgeCount = n.href === '/digest' ? taskCount : n.href === '/to-do' ? applicationListCount : 0; return <Link key={n.href} href={n.href} className={`nav-link ${loc === n.href ? 'is-active' : ''}`} data-testid={`link-nav-${n.label.toLowerCase().replace(/\s/g, '-')}`}><Icon size={17}/><span>{n.label}</span>{badgeCount > 0 && <i>{badgeCount}</i>}</Link>; })}</nav>
       <div className="sidebar-bottom"><div className="local-note"><ShieldCheck size={16}/><p><b>Private by design</b><br/>Only this signed-in family account can access the workspace.</p></div><span className="side-foot">A little more organized, together.</span></div>
     </aside>
       <main className="main-area"><header className="topbar"><div className="mobile-brand"><BrandLogo className="mobile-brand-logo"/></div><div className="crumb">FAMILY WORKSPACE <span>/</span> {activeNav.toUpperCase()}</div><div className="topbar-actions"><span className={`save-indicator ${saveState}`} aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Save failed' : 'Saved'}</span><Link className="top-action" href="/settings"><ShieldCheck size={15}/> Account & privacy</Link><AccountControls reason={accessReason} canManageBilling={canManageBilling} accessEndsAt={accessEndsAt}/></div></header><div className="page-wrap">{content}</div></main>
@@ -639,7 +653,8 @@ function WorkspaceApp({
       </section>
       <p className="stop-note"><ShieldCheck size={16}/> Stop before submitting: this workspace helps organize, not apply. Review every requirement and complete any application yourself on the sponsor's site.</p>
     </section>)}</Route>
-    <Route path="/children">{shell(<section className="fade-up"><PageHeading eyebrow="THE PEOPLE BEHIND THE PLAN" title="Children" desc="Keep each student's details together to make eligibility checks more useful." action={<button className="button primary" onClick={() => setChildModal(null)}><Plus size={16}/> Add child</button>}/>
+     <Route path="/to-do">{shell(<ApplicationListPage store={store} children={children} matches={matches} onToggleApplication={toggleApplicationNeeded} onToggleTask={toggleTask} onRemoveTask={id => patch('tasks', store.tasks.filter(task => task.id !== id))} onAddTask={addTaskFor} onGenerateChecklist={generateChecklist} onFindScholarships={() => setLoc('/scholarships')}/>)}</Route>
+     <Route path="/children">{shell(<section className="fade-up"><PageHeading eyebrow="THE PEOPLE BEHIND THE PLAN" title="Children" desc="Keep each student's details together to make eligibility checks more useful." action={<button className="button primary" onClick={() => setChildModal(null)}><Plus size={16}/> Add child</button>}/>
       {!children.length ? <Empty title="Start with a student profile" text="Add a nickname and the details you want to use for matching. Only enter information you're comfortable saving in this account." action={<button className="button primary" onClick={() => setChildModal(null)}><Plus size={15}/> Add a child</button>}/> :
         <div className="children-grid">{children.map((c, i) => <article className="child-card panel" key={c.id}><div className="child-top"><div className={`avatar avatar-${i % 3}`}>{c.name.slice(0, 1).toUpperCase()}</div><div><span className="eyebrow">STUDENT PROFILE</span><h2>{c.name}</h2></div><button className="icon-button" aria-label={`Edit ${c.name}`} onClick={() => setChildModal(c)}><Settings size={16}/></button></div><div className="profile-facts"><Fact label="Grade" value={c.grade}/><Fact label="GPA" value={c.gpa}/><Fact label="State" value={c.state}/><Fact label="Country" value={c.country}/><Fact label="Intended major" value={c.major}/><Fact label="County" value={c.county || ''}/><Fact label="School district" value={c.schoolDistrict || ''}/></div><div className="profile-copy"><span>Interests</span><p>{c.interests || 'Not added yet'}</p></div><div className="profile-copy"><span>Activities</span><p>{c.activities || 'Not added yet'}</p></div><div className="profile-copy"><span>Eligibility traits</span><p>{c.traits || 'Not added yet'}</p></div><div className="child-footer"><button className="button secondary" onClick={() => { setChildPage(c.id); setLoc('/scholarships'); setFilterChild(c.id); }}><Search size={14}/> Find matches</button><button className="text-danger" onClick={() => removeChild(c.id)}><Trash2 size={14}/> Delete profile</button></div></article>)}</div>}</section>)}</Route>
     <Route path="/materials">{shell(<section className="fade-up"><PageHeading eyebrow="REUSE WITH CARE" title="Materials" desc="Save text you already have so you can reference it while planning. Nothing is submitted for you." action={<button className="button primary" onClick={() => setMaterialModal(null)}><Plus size={16}/> Save material</button>}/>
@@ -663,13 +678,12 @@ function Fact({ label, value }: { label: string; value: string }) { return <div>
 function Empty({ title, text, action }: { title: string; text: string; action?: ReactNode }) { return <div className="empty-state"><div className="empty-art"><ClipboardList size={23}/><span/></div><h2 className="font-editorial">{title}</h2><p>{text}</p>{action}</div>; }
 
 function Overview({ store, matches, setAwardModal, setChildModal, setLoc }: { store: Store; matches: (a: Award,c: Child)=>{status:string;reasons:string[]}; setAwardModal: (v: Award | null)=>void; setChildModal: (v: Child | null)=>void; setLoc: (v: string)=>void }) {
-  const upcoming = store.awards.filter(a => a.deadline && a.deadline >= today() && shouldShowUpcomingAward(store.children.map(child => matches(a, child).status))).sort((a,b) => a.deadline.localeCompare(b.deadline)).slice(0, 4);
+  const upcoming = store.awards.filter(a => a.applicationNeededFor?.length && a.deadline).sort((a,b) => a.deadline.localeCompare(b.deadline)).slice(0, 4);
   const topMatches = store.awards.flatMap(a => store.children.map(c => ({ a,c,m:matches(a,c) })).filter(x => x.m.status !== 'not qualified')).slice(0, 5);
-  const daysTo = (d: string) => Math.ceil((new Date(`${d}T00:00:00`).getTime() - new Date(`${today()}T00:00:00`).getTime()) / 86400000);
   return <section className="fade-up"><div className="hero-panel"><div className="hero-copy"><span className="eyebrow light">A CALMER WAY THROUGH FINANCIAL AID</span><h1 className="font-editorial">The important dates,<br/><em>all in one place.</em></h1><p>Make room for the conversations that matter. Keep scholarship leads, student details and next steps close at hand.</p><div className="hero-actions"><button className="button cream" onClick={() => setLoc('/scholarships')}>Review scholarships <ArrowRight size={15}/></button><button className="button hero-quiet" onClick={() => setChildModal(null)}><Plus size={15}/> Add a student</button></div></div><div className="hero-stamp"><div className="stamp-ring"><span>FAMILY<br/>FINANCIAL<br/>AID NOTES</span><Heart size={16}/></div><span className="stamp-line">organized at your pace</span></div><div className="hero-grain"/></div>
     {!store.children.length && <div className="welcome-callout"><span className="callout-number">01</span><div><b>Begin with a student's profile</b><p>Add a location, interests, grade and intended major to make eligibility checks useful. No sensitive identifiers needed.</p></div><button className="button secondary" onClick={() => setChildModal(null)}>Create profile <ArrowRight size={14}/></button></div>}
     <div className="overview-kpis"><div><span>On your shelf</span><b>{store.awards.length}</b><small>award leads</small></div><div><span>Students</span><b>{store.children.length}</b><small>profiles in your account</small></div><div><span>Next steps</span><b>{store.tasks.filter(t => !t.done).length}</b><small>open checklist items</small></div><div><span>Needs a look</span><b>{store.awards.filter(a => a.verification === 'unverified').length}</b><small>unverified records</small></div></div>
-    <div className="overview-columns"><div className="section-block"><div className="section-title"><div><span className="eyebrow">KEEP AN EYE ON</span><h2 className="font-editorial">Coming up</h2></div><button className="text-link" onClick={() => setLoc('/scholarships')}>All scholarships <ArrowRight size={14}/></button></div>{upcoming.length ? <div className="deadline-list">{upcoming.map(a => <div className="deadline-row" key={a.id}><div className="date-chip"><b>{new Date(`${a.deadline}T00:00:00`).getDate()}</b><span>{new Date(`${a.deadline}T00:00:00`).toLocaleString('en-US',{month:'short'}).toUpperCase()}</span></div><div className="deadline-text"><b>{a.name}</b><span>{a.sponsor || 'Sponsor not listed'} · {money(a.amount)}</span></div><span className={`deadline-count ${daysTo(a.deadline) <= 14 ? 'urgent' : ''}`}>{daysTo(a.deadline) === 0 ? 'Today' : `${daysTo(a.deadline)} days`}</span></div>)}</div> : <div className="mini-empty"><CalendarDays size={20}/><p>No upcoming deadlines on your shelf yet.</p><button className="text-link" onClick={() => setLoc('/scholarships')}>Add an award <ArrowRight size={13}/></button></div>}</div>
+     <div className="overview-columns"><div className="section-block"><div className="section-title"><div><span className="eyebrow">YOUR APPLICATION LIST</span><h2 className="font-editorial">Deadline reminders</h2></div><button className="text-link" onClick={() => setLoc('/to-do')}>Open to-do list <ArrowRight size={14}/></button></div>{upcoming.length ? <div className="deadline-list">{upcoming.map(a => { const reminder = getDeadlineReminder(a.deadline, today()); return <div className="deadline-row" key={a.id}><div className="date-chip"><b>{new Date(`${a.deadline}T00:00:00`).getDate()}</b><span>{new Date(`${a.deadline}T00:00:00`).toLocaleString('en-US',{month:'short'}).toUpperCase()}</span></div><div className="deadline-text"><b>{a.name}</b><span>{a.sponsor || 'Sponsor not listed'} · {money(a.amount)}</span></div><span className={`deadline-count ${reminder?.urgency === 'urgent' || reminder?.urgency === 'overdue' ? 'urgent' : ''}`}>{reminder?.label || 'Check deadline'}</span></div>; })}</div> : <div className="mini-empty"><CalendarDays size={20}/><p>No scholarships on your application list yet. Check the box on a scholarship to save it here.</p><button className="text-link" onClick={() => setLoc('/scholarships')}>Find scholarships <ArrowRight size={13}/></button></div>}</div>
       <div className="section-block match-block"><div className="section-title"><div><span className="eyebrow">PROFILE CHECK</span><h2 className="font-editorial">Worth a closer look</h2></div><button className="text-link" onClick={() => setLoc('/scholarships')}>See all <ArrowRight size={14}/></button></div>{topMatches.length ? topMatches.slice(0, 4).map(({a,c,m}) => <div className="match-row" key={`${a.id}-${c.id}`}><span className="match-dot"><GraduationCap size={15}/></span><div><b>{a.name}</b><span>{c.name} · {m.status}</span></div><span className={`match-status ${m.status.replace(' ','-')}`}>{m.status}</span></div>) : <div className="mini-empty"><Users size={20}/><p>Add award and profile details to see possible matches.</p><button className="text-link" onClick={() => setLoc('/children')}>View profiles <ArrowRight size={13}/></button></div>}</div></div>
      <div className="overview-bottom"><div className="local-banner"><ShieldCheck size={19}/><div><b>Your workspace is private to this account.</b><span>Sign in is required to access saved family data.</span></div><button className="text-link" onClick={() => setLoc('/settings')}>Privacy details <ArrowRight size={14}/></button></div><div className="note-quote"><span className="quote-mark">“</span><p>One small next step is still progress.</p><span>YOUR FAMILY WORKSPACE</span></div></div>
   </section>;
@@ -682,10 +696,10 @@ function AwardCard({ award:a, children, matches, toggleApplicationNeeded, tasks,
   const applicationUrl = safeHttpUrl(a.officialUrl);
   const requirementsUrl = safeHttpUrl(a.sourceUrl) || applicationUrl;
   const requirementsOnSamePage = Boolean(applicationUrl && requirementsUrl === applicationUrl);
-  return <article className={`award-card panel ${active ? 'expanded' : ''}`} data-testid={`card-award-${a.id}`}><div className="award-main" onClick={onToggle} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onToggle(); }}>
+   return <article className={`award-card panel ${active ? 'expanded' : ''}`} data-testid={`card-award-${a.id}`}><div className="award-main" onClick={onToggle} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onToggle(); }}>
       <div className="award-date"><CalendarDays size={15}/><span>{due}</span></div><div className="award-info"><div className="award-title-line"><h3>{a.name || 'Untitled award'}</h3>{markedChildren.length > 0 && <span className="application-needed-pill"><ClipboardList size={12}/> Application needed{markedChildren.length === 1 ? ` · ${markedChildren[0].name}` : ` · ${markedChildren.length} students`}</span>}{a.scamFlags.length > 0 && <span className="scam-pill"><AlertTriangle size={12}/> Safety flag</span>}</div><p>{a.sponsor || 'Sponsor not listed'} <span>·</span> {money(a.amount)}</p><div className="award-tags">{a.effort && <span>{a.effort}h effort</span>}{a.major && <span>{a.major}</span>}{a.sourceCheckedOn && <span className="source-checked-pill">Source checked {new Date(`${a.sourceCheckedOn}T00:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</span>}<RecheckNotice award={a} compact/><span className={`verify-pill ${a.verification}`}>{a.verification === 'confirmed' ? <CheckCircle2 size={12}/> : <CircleHelp size={12}/>} {a.verification === 'confirmed' ? 'Manually confirmed' : a.sourceCheckedOn ? 'Recheck sponsor' : 'Unverified'}</span></div></div><ChevronDown className={`award-chevron ${active ? 'rotated' : ''}`} size={18}/></div>
     {active && <div className="award-detail"><div className="detail-tools"><button className="button secondary small" onClick={onEdit}>Edit details</button><button className="button secondary small" onClick={onDelete}><Trash2 size={13}/> Remove</button><button className="button primary small" onClick={onVerify}><ShieldCheck size={13}/> Open sponsor & confirm</button></div>
-            <div className="detail-grid"><div><span className="eyebrow">MATCHING NOTES</span>{childMatches.length ? childMatches.map(({c,status,reasons,interestMatches}) => { const isMarked = a.applicationNeededFor?.includes(c.id) || false; return <div className="match-detail" key={c.id}><div><b>{c.name}</b><span className={`match-status ${status.replace(' ','-')}`}>{status}</span></div><p>{reasons.length ? reasons.join(' · ') : 'No structured conflicts found. Check the full requirements yourself.'}</p>{interestMatches.length > 0 && <p className="interest-match-note">Interest fit (discovery only): {interestMatches.join(', ')}</p>}{(status === 'qualified' || isMarked) && <button className={`button small ${isMarked ? 'application-needed-action marked' : 'secondary'}`} aria-label={isMarked ? `Remove ${c.name} from application needed` : `Mark ${c.name} application needed`} onClick={() => toggleApplicationNeeded(a.id, c.id)}>{isMarked ? <Check size={13}/> : <ClipboardList size={13}/>} {isMarked ? 'Application needed' : 'Mark application needed'}</button>}</div>; }) : <p className="detail-muted">Add a child profile to compare eligibility details.</p>}</div><div><span className="eyebrow">ELIGIBILITY & REQUIREMENTS</span><RecheckNotice award={a}/>{a.sourceCheckedOn && <p className="source-review-note">Official source reviewed {new Date(`${a.sourceCheckedOn}T00:00:00`).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}. Details may change; confirm on the sponsor page before applying.</p>}<p className="detail-copy">{a.eligibility || 'No free-text eligibility notes added.'}</p><p className="detail-copy">{a.requirements || 'No application requirements added.'}</p><div className="award-resource-links">{applicationUrl ? <a href={applicationUrl} target="_blank" rel="noopener noreferrer" className="official-link"><Link2 size={13}/> Open application / program page <ArrowRight size={12}/></a> : <span className="detail-muted">Application link not added yet.</span>}{requirementsUrl && <a href={requirementsUrl} target="_blank" rel="noopener noreferrer" className="official-link"><Link2 size={13}/> {requirementsOnSamePage ? 'Eligibility & requirements (same page)' : 'Eligibility & requirements'} <ArrowRight size={12}/></a>}</div></div></div>
+             <div className="detail-grid"><div><span className="eyebrow">MATCHING NOTES</span>{childMatches.length ? childMatches.map(({c,status,reasons,interestMatches}) => { const isMarked = a.applicationNeededFor?.includes(c.id) || false; return <div className="match-detail" key={c.id}><div><b>{c.name}</b><span className={`match-status ${status.replace(' ','-')}`}>{status}</span></div><p>{reasons.length ? reasons.join(' · ') : 'No structured conflicts found. Check the full requirements yourself.'}</p>{interestMatches.length > 0 && <p className="interest-match-note">Interest fit (discovery only): {interestMatches.join(', ')}</p>}{(canAddToApplicationList(status) || isMarked) && <label className="application-list-toggle"><input type="checkbox" checked={isMarked} onChange={() => toggleApplicationNeeded(a.id, c.id)} data-testid={`checkbox-application-list-${a.id}-${c.id}`}/><span>{isMarked ? 'On application to-do list' : 'Add to application to-do list'}</span></label>}</div>; }) : <p className="detail-muted">Add a child profile to compare eligibility details.</p>}</div><div><span className="eyebrow">ELIGIBILITY & REQUIREMENTS</span><RecheckNotice award={a}/>{a.sourceCheckedOn && <p className="source-review-note">Official source reviewed {new Date(`${a.sourceCheckedOn}T00:00:00`).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}. Details may change; confirm on the sponsor page before applying.</p>}<p className="detail-copy">{a.eligibility || 'No free-text eligibility notes added.'}</p><p className="detail-copy">{a.requirements || 'No application requirements added.'}</p><div className="award-resource-links">{applicationUrl ? <a href={applicationUrl} target="_blank" rel="noopener noreferrer" className="official-link"><Link2 size={13}/> Open application / program page <ArrowRight size={12}/></a> : <span className="detail-muted">Application link not added yet.</span>}{requirementsUrl && <a href={requirementsUrl} target="_blank" rel="noopener noreferrer" className="official-link"><Link2 size={13}/> {requirementsOnSamePage ? 'Eligibility & requirements (same page)' : 'Eligibility & requirements'} <ArrowRight size={12}/></a>}</div></div></div>
       {a.scamFlags.length > 0 && <div className="scam-warning"><AlertTriangle size={16}/><div><b>Safety language to review</b><p>{a.scamFlags.join(' · ')}. This is a caution flag, not a determination that the award is fraudulent. Verify independently before sharing information or paying anything.</p></div></div>}
        <div className="checklist"><div className="checklist-head"><div><span className="eyebrow">YOUR NEXT STEPS</span><h4>Checklist <span>{tasks.filter(t=>t.done).length}/{tasks.length}</span></h4></div>{children.length > 0 && a.checklistItems && !tasks.some(t => t.childId === taskChild) && <button className="button secondary small" onClick={() => generateChecklist(a.id, taskChild)}>Create checklist for {children.find(c => c.id === taskChild)?.name || 'student'}</button>}</div><div className="generated-hint"><ClipboardList size={14}/> Suggested from the application steps; review and edit these before using them.</div>
         {tasks.map(t => <div className={`task-row ${t.done ? 'task-done' : ''}`} key={t.id}><button className={`checkbox ${t.done ? 'checked' : ''}`} aria-label={t.done ? 'Mark incomplete' : 'Mark complete'} onClick={() => toggleTask(t.id)}>{t.done && <Check size={12}/>}</button><span>{t.text}</span><select value={t.materialId || ''} aria-label="Attach reusable material" onChange={e => attachMaterial(t.id,e.target.value)}><option value="">No material</option>{materials.filter(m => m.childId === t.childId).map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select>{t.materialId && <span className="material-ref"><FileText size={12}/>{materials.find(m=>m.id===t.materialId)?.title}</span>}<button className="icon-button compact" aria-label="Remove checklist item" onClick={() => removeTask(t.id)}><X size={14}/></button></div>)}
@@ -695,14 +709,83 @@ function AwardCard({ award:a, children, matches, toggleApplicationNeeded, tasks,
   </article>;
 }
 
+function ApplicationListPage({ store, children, matches, onToggleApplication, onToggleTask, onRemoveTask, onAddTask, onGenerateChecklist, onFindScholarships }: {
+  store: Store;
+  children: Child[];
+  matches: (award: Award, child: Child) => { status: string; reasons: string[] };
+  onToggleApplication: (awardId: string, childId: string) => void;
+  onToggleTask: (taskId: string) => void;
+  onRemoveTask: (taskId: string) => void;
+  onAddTask: (awardId: string, childId: string, text: string) => void;
+  onGenerateChecklist: (awardId: string, childId: string) => void;
+  onFindScholarships: () => void;
+}) {
+  const [childFilter, setChildFilter] = useState('all');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const applications = store.awards.flatMap(award =>
+    (award.applicationNeededFor || []).flatMap(childId => {
+      const child = children.find(profile => profile.id === childId);
+      return child ? [{ award, child, key: `${award.id}:${child.id}` }] : [];
+    }),
+  ).filter(item => childFilter === 'all' || item.child.id === childFilter)
+    .sort((a, b) => (a.award.deadline || '9999-12-31').localeCompare(b.award.deadline || '9999-12-31'));
+  const reminders = applications.filter(item => {
+    const reminder = getDeadlineReminder(item.award.deadline, today());
+    return reminder && reminder.urgency !== 'normal';
+  });
+
+  return <section className="fade-up">
+    <PageHeading eyebrow="YOUR SAVED NEXT STEPS" title="Application to-do list" desc="Choose scholarships to work on, track each student's checklist, and see deadlines that are getting close." action={<button className="button primary" onClick={onFindScholarships}><Search size={15}/> Find scholarships</button>}/>
+    <div className="application-list-toolbar">
+      <label className="select-wrap"><Users size={15}/><select value={childFilter} onChange={event => setChildFilter(event.target.value)} aria-label="Filter application list by student" data-testid="filter-application-list-student"><option value="all">All students</option>{children.map(child => <option key={child.id} value={child.id}>{child.name}</option>)}</select><ChevronDown size={14}/></label>
+      <span>{applications.length} {applications.length === 1 ? 'scholarship' : 'scholarships'} saved</span>
+    </div>
+    {reminders.length > 0 && <div className="application-reminder-banner" role="status" data-testid="application-deadline-reminders"><AlertTriangle size={17}/><div><b>{reminders.length} deadline {reminders.length === 1 ? 'needs' : 'need'} attention</b><span>In-app reminders for selected scholarships due within 14 days or past their listed deadline. Confirm dates with each sponsor.</span></div></div>}
+    {!applications.length ? <Empty title="Your application list is empty" text="Open a scholarship, choose a student, and check “Add to application to-do list.” Your selections and checklist progress are saved to this account." action={<button className="button secondary" onClick={onFindScholarships}><Search size={15}/> Browse scholarships</button>}/> :
+      <div className="application-list-items">{applications.map(({ award, child, key }) => {
+        const applicationUrl = safeHttpUrl(award.officialUrl);
+        const requirementsUrl = safeHttpUrl(award.sourceUrl);
+        const reminder = getDeadlineReminder(award.deadline, today());
+        const matchStatus = matches(award, child).status;
+        const tasks = store.tasks.filter(task => task.awardId === award.id && task.childId === child.id);
+        const completed = tasks.filter(task => task.done).length;
+        const draft = drafts[key] || '';
+        return <article className="application-list-card panel" key={key} data-testid={`application-list-item-${award.id}-${child.id}`}>
+          <div className="application-list-card-head">
+            <label className="application-list-toggle"><input type="checkbox" checked onChange={() => onToggleApplication(award.id, child.id)} data-testid={`checkbox-remove-application-${award.id}-${child.id}`}/><span>On your list</span></label>
+            {reminder && <span className={`application-reminder ${reminder.urgency}`}><CalendarDays size={13}/>{reminder.label}</span>}
+          </div>
+          <div className="application-list-card-body">
+            <div className="application-list-award">
+              <span className="eyebrow">{child.name} · {award.sponsor || 'Sponsor not listed'}</span>
+              <div className="application-award-heading"><h2>{award.name}</h2><span className={`match-status ${matchStatus.replace(' ','-')}`}>{matchStatus}</span></div>
+              <p>{money(award.amount)}{award.deadline ? ` · Deadline ${new Date(`${award.deadline}T00:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}` : ' · No deadline saved'}</p>
+              <div className="award-resource-links">
+                {applicationUrl && <a href={applicationUrl} target="_blank" rel="noopener noreferrer" className="official-link"><Link2 size={13}/> Application page <ExternalLink size={12}/></a>}
+                {requirementsUrl && <a href={requirementsUrl} target="_blank" rel="noopener noreferrer" className="official-link"><FileText size={13}/> Requirements <ExternalLink size={12}/></a>}
+                {!applicationUrl && !requirementsUrl && <span className="detail-muted">Add official application and requirements links to this scholarship.</span>}
+              </div>
+            </div>
+            <div className="application-checklist">
+              <div className="application-checklist-head"><div><span className="eyebrow">WORK THROUGH IT</span><h3>Checklist <small>{completed}/{tasks.length} complete</small></h3></div>{!tasks.length && award.checklistItems && <button className="button secondary small" onClick={() => onGenerateChecklist(award.id, child.id)} data-testid={`button-create-checklist-${award.id}-${child.id}`}><ClipboardList size={13}/> Create suggested steps</button>}</div>
+              {tasks.length ? <div className="application-task-list">{tasks.map(task => <div className={`application-task ${task.done ? 'task-done' : ''}`} key={task.id}><input type="checkbox" checked={task.done} onChange={() => onToggleTask(task.id)} aria-label={task.done ? `Mark ${task.text} incomplete` : `Mark ${task.text} complete`} data-testid={`checkbox-application-task-${task.id}`}/><span>{task.text}</span><button className="icon-button compact" onClick={() => onRemoveTask(task.id)} aria-label={`Remove ${task.text}`} data-testid={`button-remove-application-task-${task.id}`}><X size={14}/></button></div>)}</div> : <p className="detail-muted">No checklist steps yet. Add a step below or create suggested steps from the scholarship details.</p>}
+              <div className="application-task-add"><input value={draft} onChange={event => setDrafts(current => ({ ...current, [key]: event.target.value }))} onKeyDown={event => { if (event.key === 'Enter' && draft.trim()) { onAddTask(award.id, child.id, draft); setDrafts(current => ({ ...current, [key]: '' })); } }} placeholder="Add a next step" aria-label={`New checklist step for ${award.name}`} data-testid={`input-application-task-${award.id}-${child.id}`}/><button className="button secondary small" disabled={!draft.trim()} onClick={() => { onAddTask(award.id, child.id, draft); setDrafts(current => ({ ...current, [key]: '' })); }} data-testid={`button-add-application-task-${award.id}-${child.id}`}><Plus size={13}/> Add</button></div>
+            </div>
+          </div>
+        </article>;
+      })}</div>}
+    <p className="tiny-help">Reminders appear in this list, Overview, and the in-app weekly digest. They are not email or push notifications. You remain responsible for checking the sponsor's official deadline.</p>
+  </section>;
+}
+
 function Digest({ store, matches }: { store: Store; matches:(a:Award,c:Child)=>{status:string;reasons:string[]} }) {
   const recent = store.awards.filter(a => { const d = new Date(`${a.created || today()}T00:00:00`); const age = (Date.now() - d.getTime()) / 86400000; return age <= 7; }).flatMap(a => store.children.map(c => ({a,c,m:matches(a,c)})).filter(x=>x.m.status !== 'not qualified'));
-  const upcoming = store.awards.filter(a=>a.deadline && a.deadline>=today() && shouldShowUpcomingAward(store.children.map(child=>matches(a,child).status))).sort((a,b)=>a.deadline.localeCompare(b.deadline)).slice(0,8);
+  const upcoming = store.awards.filter(a=>a.applicationNeededFor?.length && a.deadline).sort((a,b)=>a.deadline.localeCompare(b.deadline)).slice(0,8);
   return <section className="fade-up"><PageHeading eyebrow="A WEEKLY PAUSE" title="Your digest" desc="A quiet look at what changed and what is getting closer. This summary lives here in the app only."/>
     <div className="digest-date"><CalendarDays size={16}/><span>THIS WEEK</span><b>{new Date().toLocaleDateString('en-US',{month:'long',day:'numeric'})}</b><small>In-app summary · not email or a notification</small></div>
     <div className="digest-grid"><div className="panel digest-panel"><div className="digest-panel-head"><div className="digest-icon"><Heart size={17}/></div><div><span className="eyebrow">NEW IN YOUR WORKSPACE</span><h2 className="font-editorial">Possible matches</h2></div><b className="digest-count">{recent.length}</b></div>{recent.length ? recent.map(({a,c,m})=><div className="digest-line" key={`${a.id}-${c.id}`}><div><b>{a.name}</b><span>{c.name} · {m.status}</span></div><span className={`match-status ${m.status.replace(' ','-')}`}>{m.status}</span></div>) : <div className="digest-empty"><CircleHelp size={19}/><p>No new local matches in the last seven days. Add a profile or award lead to start comparing.</p></div>}</div>
-      <div className="panel digest-panel"><div className="digest-panel-head"><div className="digest-icon amber"><CalendarDays size={17}/></div><div><span className="eyebrow">ON THE HORIZON</span><h2 className="font-editorial">Upcoming deadlines</h2></div><b className="digest-count">{upcoming.length}</b></div>{upcoming.length ? upcoming.map(a=><div className="digest-line deadline-digest" key={a.id}><div><b>{a.name}</b><span>{a.sponsor || 'Sponsor not listed'} · {money(a.amount)}</span></div><time>{new Date(`${a.deadline}T00:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</time></div>) : <div className="digest-empty"><CalendarDays size={19}/><p>No future deadlines saved. When you find an opportunity, add its date to your shelf.</p></div>}</div></div>
-    <div className="digest-disclaimer"><ShieldCheck size={16}/><span>Matches are based only on details you entered. Unknown information stays unknown; nothing is checked in the background.</span></div>
+      <div className="panel digest-panel"><div className="digest-panel-head"><div className="digest-icon amber"><CalendarDays size={17}/></div><div><span className="eyebrow">YOUR APPLICATION LIST</span><h2 className="font-editorial">Deadline reminders</h2></div><b className="digest-count">{upcoming.length}</b></div>{upcoming.length ? upcoming.map(a=>{const reminder=getDeadlineReminder(a.deadline,today());return <div className="digest-line deadline-digest" key={a.id}><div><b>{a.name}</b><span>{(a.applicationNeededFor || []).map(id=>store.children.find(child=>child.id===id)?.name).filter(Boolean).join(', ') || a.sponsor || 'Sponsor not listed'} · {money(a.amount)}</span></div><span className={`application-reminder ${reminder?.urgency || 'normal'}`}>{reminder?.label || new Date(`${a.deadline}T00:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span></div>;}) : <div className="digest-empty"><CalendarDays size={19}/><p>No scholarships on your application list yet. Add one to see its deadline reminder here.</p></div>}</div></div>
+    <div className="digest-disclaimer"><ShieldCheck size={16}/><span>Reminders appear when you open the app. They are not email or push notifications. Confirm the deadline on the sponsor's official page.</span></div>
   </section>;
 }
 

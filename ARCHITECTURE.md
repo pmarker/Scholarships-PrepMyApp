@@ -8,7 +8,7 @@ The app gives a family one private place to organize scholarship opportunities a
 
 | Part | Responsibility |
 | --- | --- |
-| React + Vite web app | Public landing page, Clerk sign-in, subscription gate, family workspace, profile matching, award shelf, checklists, saved materials, and in-app weekly digest. The web artifact is served as static files at `/`. |
+| React + Vite web app | Public landing page, Clerk sign-in, subscription gate, family workspace, profile matching, award shelf, saved materials, per-student application to-do list, checklists, and in-app deadline reminders and digest. The web artifact is served as static files at `/`. |
 | Express API | Same-origin `/api` endpoints for Clerk proxying, billing, the private starter catalog, family workspace reads/writes, health checks, and Stripe webhooks. |
 | PostgreSQL + Drizzle | Stores account billing references, coupon grants and rate-limit attempts, and one JSON workspace per Clerk account. Stripe synchronization uses its own `stripe` schema. |
 | OpenAPI, Zod, and generated client | Defines the API boundary, validates requests and responses, and provides the generated frontend API client. |
@@ -28,13 +28,14 @@ The app does not request Social Security numbers, write students' essays, bypass
 ## Data and user flow
 
 - A parent signs in, then receives access through an active subscription or a current coupon grant.
-- The app loads the account's saved workspace and a protected starter catalog. The workspace contains student profiles, award records, tasks, reusable text materials, and a catalog version.
+- The app loads the account's saved workspace and a protected starter catalog. The workspace contains student profiles, award records, each student's selected application-list items, checklist tasks, reusable text materials, and a catalog version.
 - Profile matching compares structured facts such as location, grade, GPA, major, and eligibility traits. Conflicts are reported as disqualifying; incomplete facts or free-text criteria remain unknown and need review. Interest matches are discovery hints, not proof of eligibility.
 - Families add opportunities through the starter list, CSV import, pasted URLs, or manual entry. Imported and newly entered records are unverified until a family opens the sponsor page and records a review.
 - An award can hold its amount, sponsor, deadline, eligibility summary, requirements, checklist template, official application link, source link, review date, and safety flags.
 - Reusable materials are text saved to a specific student's profile, such as transcript notes, an activities list, or a past essay. Checklist steps can refer to a material for that same student; material text is not uploaded to scholarship sites.
-- Workspace edits are sent to the API after a short debounce and saved as one account-owned JSONB document. Deleting a profile removes its profile-specific tasks and materials and removes that profile from awards' application-needed lists.
-- The weekly digest is computed in the browser from recently added awards and upcoming saved deadlines. It is an in-app view, not a scheduled email or push notification.
+- Workspace edits are sent to the API after a short debounce and saved as one account-owned JSONB document. Deleting a profile removes its profile-specific tasks and materials and removes that profile from awards' application lists.
+- Checking a student's application-list box adds that award to the account's saved Apply list. Families can remove it, mark checklist steps, add steps, and remove steps from the list page.
+- The overview, Apply list, and weekly digest show in-app deadline countdowns. They highlight deadlines within 14 days and overdue selected awards. The digest is not a scheduled email or push notification.
 
 ## Current checklist behavior
 
@@ -54,11 +55,11 @@ This gives families basic tracking, but checklist rows are still stored inside t
 
 ### Add useful deadline warnings
 
-Start with in-app warnings, since the digest already calculates upcoming dates:
+Current behavior uses in-app warnings on the overview, Apply list, and weekly digest:
 
-- Show “Due in 30 days,” “Due in 14 days,” “Due in 7 days,” “Due in 3 days,” and “Due today” labels. Use stronger visual emphasis as the deadline approaches.
-- Include only awards that are qualified or still unknown for a student and marked as an application they intend to pursue. This keeps disqualified or irrelevant awards out of the warning queue.
-- Put the nearest deadline first and show the exact date, student, sponsor, and next incomplete checklist item. Offer a snooze or dismiss action without changing the official award deadline.
+- Highlight selected awards due within 14 days and awards whose listed deadline has passed. Show a countdown and the official deadline date.
+- Keep the list organized per student and allow families to mark awards with unknown details, while keeping eligibility review visible.
+- A next improvement is to show the nearest deadline, student, sponsor, and next incomplete checklist step together, then add a snooze or dismiss option without changing the official award deadline.
 - Calculate relative dates in the family's chosen timezone and keep undated opportunities out of the urgent list.
 
 If families later request email reminders, make them opt-in and store each reminder's schedule and sent state in the database. Send through the connected Resend integration, avoid repeating a reminder after retries, and keep private student details out of subject lines. Use a scheduled job or another durable scheduler rather than an in-memory timer in the autoscaled API process. Keep the weekly digest in-app unless the family separately enables email delivery.

@@ -124,6 +124,21 @@ export const shouldShowAwardForProfiles = (matchStatuses: string[]) =>
 
 export const shouldShowUpcomingAward = shouldShowAwardForProfiles;
 
+export const canAddToApplicationList = (matchStatus: string) => matchStatus !== 'not qualified';
+
+export const getDeadlineReminder = (deadline: string, currentDate: string) => {
+  if (!deadline) return null;
+  const deadlineTime = new Date(`${deadline}T00:00:00`).getTime();
+  const currentTime = new Date(`${currentDate}T00:00:00`).getTime();
+  if (!Number.isFinite(deadlineTime) || !Number.isFinite(currentTime)) return null;
+  const daysRemaining = Math.round((deadlineTime - currentTime) / 86400000);
+  if (daysRemaining < 0) return { label: 'Deadline passed', urgency: 'overdue' as const, daysRemaining };
+  if (daysRemaining === 0) return { label: 'Due today', urgency: 'urgent' as const, daysRemaining };
+  if (daysRemaining <= 7) return { label: `Due in ${daysRemaining} days`, urgency: 'urgent' as const, daysRemaining };
+  if (daysRemaining <= 14) return { label: `Due in ${daysRemaining} days`, urgency: 'soon' as const, daysRemaining };
+  return { label: `Due in ${daysRemaining} days`, urgency: 'normal' as const, daysRemaining };
+};
+
 export const matchesProfileFitFilter = (statuses: string[], filter: string) => {
   if (filter === 'entered-criteria') return statuses.includes('qualified');
   if (filter === 'review') return statuses.includes('unknown');

@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
   createChecklistTasks,
+  getDeadlineReminder,
   findInterestMatches,
+  canAddToApplicationList,
   matchesAllowedValue,
   matchesExactAllowedValue,
   matchesProfileFitFilter,
@@ -148,6 +150,29 @@ test('upcoming deadlines hide awards only when every student is not qualified', 
   assert.equal(shouldShowUpcomingAward(['not qualified', 'not qualified']), false);
   assert.equal(shouldShowUpcomingAward(['not qualified', 'unknown']), true);
   assert.equal(shouldShowUpcomingAward(['not qualified', 'qualified']), true);
+});
+
+test('application-list deadline reminders flag overdue, today, and near-term deadlines', () => {
+  assert.deepEqual(getDeadlineReminder('2027-01-01', '2027-01-02'), {
+    label: 'Deadline passed',
+    urgency: 'overdue',
+    daysRemaining: -1,
+  });
+  assert.deepEqual(getDeadlineReminder('2027-01-02', '2027-01-02'), {
+    label: 'Due today',
+    urgency: 'urgent',
+    daysRemaining: 0,
+  });
+  assert.equal(getDeadlineReminder('2027-01-09', '2027-01-02')?.urgency, 'urgent');
+  assert.equal(getDeadlineReminder('2027-01-16', '2027-01-02')?.urgency, 'soon');
+  assert.equal(getDeadlineReminder('2027-02-02', '2027-01-02')?.urgency, 'normal');
+  assert.equal(getDeadlineReminder('', '2027-01-02'), null);
+});
+
+test('application-list selection allows unknown eligibility but blocks known disqualifiers', () => {
+  assert.equal(canAddToApplicationList('qualified'), true);
+  assert.equal(canAddToApplicationList('unknown'), true);
+  assert.equal(canAddToApplicationList('not qualified'), false);
 });
 
 test('scholarship list hides awards disqualified for every visible profile', () => {

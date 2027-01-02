@@ -746,15 +746,15 @@ test('qualified scholarships can be earmarked per student and filtered as applic
   });
 
   await page.evaluate(`document.querySelector('[data-testid="card-award-${award.id}"] .award-main').click()`);
-  await waitForText('Mark application needed');
+  await waitForText('Add to application to-do list');
   const eligibilityActions = await page.evaluate(`({
-    qualified: Boolean(document.querySelector('[aria-label="Mark ${legacyProfile.name} application needed"]')),
-    mismatched: Boolean(document.querySelector('[aria-label="Mark ${otherProfile.name} application needed"]')),
+    qualified: Boolean(document.querySelector('[data-testid="checkbox-application-list-${award.id}-${legacyProfile.id}"]')),
+    mismatched: Boolean(document.querySelector('[data-testid="checkbox-application-list-${award.id}-${otherProfile.id}"]')),
   })`);
   assert.equal(eligibilityActions.qualified, true);
   assert.equal(eligibilityActions.mismatched, false, 'a non-qualifying profile must not get an application-needed action');
 
-  await page.evaluate(`document.querySelector('[aria-label="Mark ${legacyProfile.name} application needed"]').click()`);
+  await page.evaluate(`document.querySelector('[data-testid="checkbox-application-list-${award.id}-${legacyProfile.id}"]').click()`);
   const markedAward = await waitUntil('the application-needed marker to be stored for the qualified student', async () => {
     const stored = await page.evaluate(
       `JSON.parse(localStorage.getItem(${JSON.stringify(storageKey)})).awards.find(item => item.id === ${JSON.stringify(award.id)})`,
@@ -784,6 +784,47 @@ test('qualified scholarships can be earmarked per student and filtered as applic
   await waitForText('Application needed · Legacy Student');
   assert.equal(await page.evaluate(`document.querySelectorAll('[data-testid^="card-award-"]').length`), 1, 'the filter should restore the saved application-needed list after reload');
 
+  await navigateWithApp('link-nav-apply-list', 'Application to-do list');
+  await waitForText(awardName);
+  const applicationTaskInput = `[data-testid="input-application-task-${award.id}-${legacyProfile.id}"]`;
+  const applicationTaskButton = `[data-testid="button-add-application-task-${award.id}-${legacyProfile.id}"]`;
+  await page.evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(applicationTaskInput)});
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(input, 'Request a recommendation');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await page.evaluate(`document.querySelector(${JSON.stringify(applicationTaskButton)}).click()`);
+  const savedApplicationTask = await waitUntil('the application checklist step to be saved', async () => {
+    const stored = await page.evaluate(
+      `JSON.parse(localStorage.getItem(${JSON.stringify(storageKey)})).tasks.find(task => task.awardId === ${JSON.stringify(award.id)} && task.childId === ${JSON.stringify(legacyProfile.id)} && task.text === 'Request a recommendation')`,
+    );
+    return stored?.id ? stored : undefined;
+  });
+  await page.evaluate(`document.querySelector('[data-testid="checkbox-application-task-${savedApplicationTask.id}"]').click()`);
+  await waitUntil('the application checklist completion to be saved', async () => {
+    const stored = await page.evaluate(
+      `JSON.parse(localStorage.getItem(${JSON.stringify(storageKey)})).tasks.find(task => task.id === ${JSON.stringify(savedApplicationTask.id)})`,
+    );
+    return stored?.done === true ? stored : undefined;
+  });
+
+  await page.send('Page.reload', { ignoreCache: true });
+  await waitUntil('the application list to reload from saved workspace data', async () => (
+    await page.evaluate('Boolean(document.querySelector(".app-shell"))')
+  ));
+  await navigateWithApp('link-nav-apply-list', 'Application to-do list');
+  await waitForText('Request a recommendation');
+  assert.equal(await page.evaluate(`document.querySelector('[data-testid="checkbox-application-task-${savedApplicationTask.id}"]').checked`), true);
+  await page.evaluate(`document.querySelector('[data-testid="checkbox-remove-application-${award.id}-${legacyProfile.id}"]').click()`);
+  await waitUntil('the scholarship to be removed from the application list', async () => {
+    const stored = await page.evaluate(
+      `JSON.parse(localStorage.getItem(${JSON.stringify(storageKey)})).awards.find(item => item.id === ${JSON.stringify(award.id)})`,
+    );
+    return !stored?.applicationNeededFor?.includes(legacyProfile.id) ? stored : undefined;
+  });
+
+  await navigateWithApp('link-nav-scholarships', 'Scholarships');
   await page.evaluate(`(() => {
     const child = document.querySelector('[aria-label="Filter by child"]');
     child.value = ${JSON.stringify(otherProfile.id)};
