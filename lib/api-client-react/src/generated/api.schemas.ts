@@ -5,6 +5,25 @@
  * Authenticated college scholarship workspace and subscription API
  * OpenAPI spec version: 0.1.0
  */
+export type ReminderPreferencesCadence = typeof ReminderPreferencesCadence[keyof typeof ReminderPreferencesCadence];
+
+
+export const ReminderPreferencesCadence = {
+  one_week: 'one_week',
+  two_stage: 'two_stage',
+  frequent: 'frequent',
+} as const;
+
+export interface ReminderPreferences {
+  enabled: boolean;
+  cadence: ReminderPreferencesCadence;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  timeZone: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -22,6 +41,10 @@ export interface BillingStatus {
   hasAccess: boolean;
   canManageBilling: boolean;
   reason: BillingStatusReason;
+  /**
+     * Scheduled end of active subscription access, or null when access has no scheduled end.
+     * @nullable
+     */
   accessEndsAt: string | null;
 }
 

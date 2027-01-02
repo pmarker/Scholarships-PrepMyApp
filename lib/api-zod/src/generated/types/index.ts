@@ -14,6 +14,8 @@ export * from './checkoutSession';
 export * from './childProfile';
 export * from './errorResponse';
 export * from './healthStatus';
+export * from './reminderPreferences';
+export * from './reminderPreferencesCadence';
 export * from './savedMaterial';
 export * from './scholarshipAward';
 export * from './scholarshipAwardVerification';

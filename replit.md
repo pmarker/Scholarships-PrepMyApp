@@ -14,6 +14,13 @@ A private, subscription-gated family workspace for finding scholarships, compari
 - Required auth/payment configuration: Clerk provisioned keys, connected Stripe integration. The $14.99 monthly price is looked up from Stripe by the product metadata `application=college-prep-app`, so the live account needs that product and price
 - Optional test access: server-only `COLLEGE_PREP_FREE_ACCESS_CODE`; replacing or removing it invalidates existing test grants
 
+## Deadline email reminders
+
+- Off until an account turns them on in Settings. The delivery ledger tables block duplicate sends.
+- In production the API checks hourly while it is awake. An Autoscale app sleeps when idle, so reliable delivery also needs an external scheduler to call the trigger at least daily.
+- Setup: add a random `REMINDER_TRIGGER_SECRET` (32+ characters) to the published app, then have the scheduler run `curl -fsS -X POST -H "Authorization: Bearer $REMINDER_TRIGGER_SECRET" https://<app-domain>/api/internal/reminders/run`. The route returns 404 until the secret is set and 502 if any account failed.
+- The scheduler can be a Scheduled Deployment in a separate project (with the same secret) or any cron service.
+
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
@@ -46,7 +53,7 @@ A private, subscription-gated family workspace for finding scholarships, compari
 
 ## Product
 
-Families maintain a separate profile for each child, review scholarship records and sponsor links, see eligibility matches and unknowns, save requirements and reusable materials, organize checklists, and review an in-app weekly digest. The app stops before submitting applications.
+Families maintain a separate profile for each child, review scholarship records and sponsor links, see eligibility matches and unknowns, save requirements and reusable materials, organize checklists, and review an in-app weekly digest, and can opt in to deadline reminder emails. The app stops before submitting applications.
 
 ## User preferences
 

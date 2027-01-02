@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./lib/stripeClient";
+import { startReminderScheduler } from "./lib/reminder-scheduler";
 
 async function initializeStripe(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
@@ -36,6 +37,7 @@ async function start(): Promise<void> {
       process.exit(1);
     }
     logger.info({ port }, "Server listening");
+    startReminderScheduler();
   });
 }
 

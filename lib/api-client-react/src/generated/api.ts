@@ -30,6 +30,7 @@ import type {
   CheckoutSession,
   ErrorResponse,
   HealthStatus,
+  ReminderPreferences,
   StarterCatalog,
   StripeEvent,
   StripeWebhookReceived,
@@ -881,6 +882,183 @@ export function useGetStarterCatalog<TData = Awaited<ReturnType<typeof getStarte
 
 
 
+
+export const getGetReminderPreferencesUrl = () => {
+
+
+
+
+  return `/api/reminders/preferences`
+}
+
+/**
+ * @summary Load the signed-in account's email reminder preferences
+ */
+export const getReminderPreferences = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReminderPreferences> => {
+
+  return customFetch<ReminderPreferences>(getGetReminderPreferencesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReminderPreferencesQueryKey = () => {
+    return [
+    `/api/reminders/preferences`
+    ] as const;
+    }
+
+
+export const getGetReminderPreferencesQueryOptions = <TData = Awaited<ReturnType<typeof getReminderPreferences>>, TError = ErrorType<ErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReminderPreferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReminderPreferencesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReminderPreferences>>> = ({ signal }) => getReminderPreferences({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReminderPreferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReminderPreferencesQueryResult = NonNullable<Awaited<ReturnType<typeof getReminderPreferences>>>
+export type GetReminderPreferencesQueryError = ErrorType<ErrorResponse>
+
+
+/** @summary Load the signed-in account's email reminder preferences */
+export function useGetReminderPreferences<TData = Awaited<ReturnType<typeof getReminderPreferences>>, TError = ErrorType<ErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReminderPreferences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReminderPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getReminderPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load the signed-in account's email reminder preferences */
+export function useGetReminderPreferences<TData = Awaited<ReturnType<typeof getReminderPreferences>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReminderPreferences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReminderPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getReminderPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load the signed-in account's email reminder preferences */
+export function useGetReminderPreferences<TData = Awaited<ReturnType<typeof getReminderPreferences>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReminderPreferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load the signed-in account's email reminder preferences */
+export function useGetReminderPreferences<TData = Awaited<ReturnType<typeof getReminderPreferences>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReminderPreferences>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReminderPreferencesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveReminderPreferencesUrl = () => {
+
+
+
+
+  return `/api/reminders/preferences`
+}
+
+/**
+ * Enabling requires current workspace access. Disabling requires sign-in only.
+ * @summary Turn email reminders on or off and choose their cadence
+ */
+export const saveReminderPreferences = async (reminderPreferences: ReminderPreferences, options?: Parameters<typeof customFetch>[1]): Promise<ReminderPreferences> => {
+
+  return customFetch<ReminderPreferences>(getSaveReminderPreferencesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reminderPreferences)
+  }
+);}
+
+
+
+
+
+export const getSaveReminderPreferencesMutationKey = () => ['saveReminderPreferences'] as const;
+
+export const getSaveReminderPreferencesMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveReminderPreferences>>, TError,SaveReminderPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveReminderPreferences>>, TError,SaveReminderPreferencesMutationVariables, TContext> => {
+
+const mutationKey = getSaveReminderPreferencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveReminderPreferences>>, SaveReminderPreferencesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveReminderPreferences(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveReminderPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof saveReminderPreferences>>>
+    export type SaveReminderPreferencesMutationBody = BodyType<ReminderPreferences>
+    export type SaveReminderPreferencesMutationError = ErrorType<ErrorResponse>
+    export type SaveReminderPreferencesMutationVariables = {data: BodyType<ReminderPreferences>}
+
+    /**
+ * Enabling requires current workspace access. Disabling requires sign-in only.
+ * @summary Turn email reminders on or off and choose their cadence
+ */
+export const useSaveReminderPreferences = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveReminderPreferences>>, TError,SaveReminderPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveReminderPreferences>>,
+        TError,
+        SaveReminderPreferencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveReminderPreferencesMutationOptions(options), queryClient);
+    }
 
 export const getReceiveStripeWebhookUrl = () => {
 

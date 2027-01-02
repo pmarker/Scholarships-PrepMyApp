@@ -741,3 +741,4 @@ textarea{resize:vertical;line-height:1.5}input:focus,textarea:focus,select:focus
   .account-controls-error{display:none}
   .public-brand-logo{height:43px;max-width:44vw}
 }
+.email-reminders input{width:auto;margin:0}.email-reminders select{width:auto}.email-reminders label{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:7px;margin-top:10px;font-size:10px}.email-reminders select{font-size:10px;padding:5px 7px;border:1px solid hsl(var(--border));border-radius:7px;background:transparent;max-width:100%}

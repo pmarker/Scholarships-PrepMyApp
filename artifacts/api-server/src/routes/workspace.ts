@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Router } from "express";
-import { collegePrepWorkspaces, db } from "@workspace/db";
+import { collegePrepReminderEmails, collegePrepWorkspaces, db } from "@workspace/db";
 import {
   DeleteWorkspaceResponse,
   GetWorkspaceResponse,
@@ -72,8 +72,13 @@ router.put("/workspace", requireAuth, async (req, res): Promise<void> => {
 
 router.delete("/workspace", requireAuth, async (req, res): Promise<void> => {
   try {
-    await db.delete(collegePrepWorkspaces)
-      .where(eq(collegePrepWorkspaces.userId, req.collegePrepUserId!));
+    await db.transaction(async (tx) => {
+      await tx.delete(collegePrepWorkspaces)
+        .where(eq(collegePrepWorkspaces.userId, req.collegePrepUserId!));
+      // Queued and past reminder messages belong to the deleted records.
+      await tx.delete(collegePrepReminderEmails)
+        .where(eq(collegePrepReminderEmails.userId, req.collegePrepUserId!));
+    });
     res.json(DeleteWorkspaceResponse.parse({ deleted: true }));
   } catch {
     req.log.warn("Private workspace could not be deleted.");

@@ -33,6 +33,14 @@ export type ResendTransport = (
   options: ResendTransportOptions,
 ) => Promise<ResendResponse>;
 
+/** Resend answered with an error status. */
+export class ResendHttpError extends Error {
+  constructor(public readonly status: number) {
+    super(`Resend could not send the Scholarships email (HTTP ${status}).`);
+    this.name = "ResendHttpError";
+  }
+}
+
 export function createScholarshipsEmailPayload(
   email: ScholarshipsEmail,
   env: EmailEnvironment = process.env,
@@ -56,16 +64,20 @@ export async function sendScholarshipsEmail(
   email: ScholarshipsEmail,
   transport: ResendTransport = (path, options) =>
     new ReplitConnectors().proxy("resend", path, options),
+  idempotencyKey?: string,
 ): Promise<{ id: string }> {
   const payload = createScholarshipsEmailPayload(email);
   const response = await transport("/emails", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
     body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
-    throw new Error(`Resend could not send the Scholarships email (HTTP ${response.status}).`);
+    throw new ResendHttpError(response.status);
   }
 
   const result = await response.json() as { id?: unknown };

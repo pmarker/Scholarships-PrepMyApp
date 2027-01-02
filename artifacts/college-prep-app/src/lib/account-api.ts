@@ -3,19 +3,22 @@ import {
   createCheckoutSession,
   deleteWorkspace,
   getBillingStatus,
+  getReminderPreferences,
   getStarterCatalog,
   getWorkspace,
   redeemTestingCode,
+  saveReminderPreferences,
   saveWorkspace,
   setBaseUrl,
 } from "@workspace/api-client-react";
-import { SaveWorkspaceBody } from "@workspace/api-zod";
+import { SaveReminderPreferencesBody, SaveWorkspaceBody } from "@workspace/api-zod";
 
 const artifactBasePath = import.meta.env?.BASE_URL?.replace(/\/$/, "") ?? "";
 setBaseUrl(artifactBasePath || null);
 
 type RequestOptions = { credentials: "same-origin" };
 type SaveWorkspaceInput = ReturnType<typeof SaveWorkspaceBody.parse>;
+export type ReminderPreferences = ReturnType<typeof SaveReminderPreferencesBody.parse>;
 
 export interface AccountApiClient {
   getBillingStatus(options: RequestOptions): Promise<unknown>;
@@ -26,6 +29,8 @@ export interface AccountApiClient {
   saveWorkspace(body: SaveWorkspaceInput, options: RequestOptions): Promise<unknown>;
   deleteWorkspace(options: RequestOptions): Promise<unknown>;
   getStarterCatalog(options: RequestOptions): Promise<unknown>;
+  getReminderPreferences(options: RequestOptions): Promise<unknown>;
+  saveReminderPreferences(body: ReminderPreferences, options: RequestOptions): Promise<unknown>;
 }
 
 export class AccountApiError extends Error {
@@ -110,6 +115,12 @@ export function createAccountApi(client: AccountApiClient) {
         result = await client.deleteWorkspace(requestOptions);
       } else if (path === "/catalog/starter" && method === "GET") {
         result = await client.getStarterCatalog(requestOptions);
+      } else if (path === "/reminders/preferences" && method === "GET") {
+        result = await client.getReminderPreferences(requestOptions);
+      } else if (path === "/reminders/preferences" && method === "PUT") {
+        const parsed = SaveReminderPreferencesBody.safeParse(body);
+        if (!parsed.success) throw new AccountApiError(400, "invalid_request");
+        result = await client.saveReminderPreferences(parsed.data, requestOptions);
       } else {
         throw new AccountApiError(404, "unknown_api_operation");
       }
@@ -130,6 +141,8 @@ const generatedAccountApi = createAccountApi({
   saveWorkspace,
   deleteWorkspace,
   getStarterCatalog,
+  getReminderPreferences,
+  saveReminderPreferences,
 });
 
 export async function fetchStarterCatalog(): Promise<string> {

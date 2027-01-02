@@ -24,7 +24,7 @@ export const GetBillingStatusResponse = zod.object({
   "hasAccess": zod.boolean(),
   "canManageBilling": zod.boolean(),
   "reason": zod.enum(['test_access', 'subscription', 'payment_required']),
-  "accessEndsAt": zod.coerce.date().nullable()
+  "accessEndsAt": zod.coerce.date().nullable().describe('Scheduled end of active subscription access, or null when access has no scheduled end.')
 })
 
 
@@ -429,6 +429,48 @@ export const DeleteWorkspaceResponse = zod.object({
  */
 export const GetStarterCatalogResponse = zod.object({
   "csv": zod.string()
+})
+
+
+/**
+ * @summary Load the signed-in account's email reminder preferences
+ */
+export const getReminderPreferencesResponseTimeZoneMin = 1;
+export const getReminderPreferencesResponseTimeZoneMax = 64;
+
+
+
+export const GetReminderPreferencesResponse = zod.object({
+  "enabled": zod.boolean(),
+  "cadence": zod.enum(['one_week', 'two_stage', 'frequent']),
+  "timeZone": zod.string().min(getReminderPreferencesResponseTimeZoneMin).max(getReminderPreferencesResponseTimeZoneMax)
+})
+
+
+/**
+ * Enabling requires current workspace access. Disabling requires sign-in only.
+ * @summary Turn email reminders on or off and choose their cadence
+ */
+export const saveReminderPreferencesBodyTimeZoneMin = 1;
+export const saveReminderPreferencesBodyTimeZoneMax = 64;
+
+
+
+export const SaveReminderPreferencesBody = zod.object({
+  "enabled": zod.boolean(),
+  "cadence": zod.enum(['one_week', 'two_stage', 'frequent']),
+  "timeZone": zod.string().min(saveReminderPreferencesBodyTimeZoneMin).max(saveReminderPreferencesBodyTimeZoneMax)
+})
+
+export const saveReminderPreferencesResponseTimeZoneMin = 1;
+export const saveReminderPreferencesResponseTimeZoneMax = 64;
+
+
+
+export const SaveReminderPreferencesResponse = zod.object({
+  "enabled": zod.boolean(),
+  "cadence": zod.enum(['one_week', 'two_stage', 'frequent']),
+  "timeZone": zod.string().min(saveReminderPreferencesResponseTimeZoneMin).max(saveReminderPreferencesResponseTimeZoneMax)
 })
 
 

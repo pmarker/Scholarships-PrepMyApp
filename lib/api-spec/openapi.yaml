@@ -16,6 +16,8 @@ tags:
     description: Private account workspace operations
   - name: catalog
     description: Paid starter scholarship catalogue
+  - name: reminders
+    description: Opt-in deadline email preferences
 paths:
   /healthz:
     get:
@@ -292,6 +294,76 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /reminders/preferences:
+    get:
+      operationId: getReminderPreferences
+      tags: [reminders]
+      summary: Load the signed-in account's email reminder preferences
+      security:
+        - ClerkSession: []
+      responses:
+        "200":
+          description: Email reminder preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderPreferences"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Preferences are unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: saveReminderPreferences
+      tags: [reminders]
+      summary: Turn email reminders on or off and choose their cadence
+      description: Enabling requires current workspace access. Disabling requires sign-in only.
+      security:
+        - ClerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderPreferences"
+      responses:
+        "200":
+          description: Preferences saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderPreferences"
+        "400":
+          description: Preferences are invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "402":
+          description: Active subscription or testing access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Preferences could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /stripe/webhook:
     post:
       operationId: receiveStripeWebhook
@@ -335,6 +407,20 @@ components:
       in: header
       name: stripe-signature
   schemas:
+    ReminderPreferences:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        cadence:
+          type: string
+          enum: [one_week, two_stage, frequent]
+        timeZone:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required: [enabled, cadence, timeZone]
     HealthStatus:
       type: object
       properties:

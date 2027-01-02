@@ -17,6 +17,8 @@ function createMockClient() {
     "saveWorkspace",
     "deleteWorkspace",
     "getStarterCatalog",
+    "getReminderPreferences",
+    "saveReminderPreferences",
   ] as const;
   const client = Object.fromEntries(
     operations.map(operation => [
@@ -50,6 +52,8 @@ test("account API routes every supported path and method to its client operation
     { path: "/workspace", method: "PUT", operation: "saveWorkspace", body: validWorkspace },
     { path: "/workspace", method: "DELETE", operation: "deleteWorkspace" },
     { path: "/catalog/starter", method: "GET", operation: "getStarterCatalog" },
+    { path: "/reminders/preferences", method: "GET", operation: "getReminderPreferences" },
+    { path: "/reminders/preferences", method: "PUT", operation: "saveReminderPreferences", body: { enabled: true, cadence: "one_week", timeZone: "America/Chicago" } },
   ];
   const { client, calls } = createMockClient();
   const api = createAccountApi(client);

@@ -11,5 +11,9 @@ export interface BillingStatus {
   hasAccess: boolean;
   canManageBilling: boolean;
   reason: BillingStatusReason;
+  /**
+     * Scheduled end of active subscription access, or null when access has no scheduled end.
+     * @nullable
+     */
   accessEndsAt: Date | null;
 }
