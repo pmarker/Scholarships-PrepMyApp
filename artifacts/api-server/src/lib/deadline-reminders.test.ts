@@ -21,9 +21,12 @@ describe("deadline reminder delivery", { skip: !process.env.DATABASE_URL }, asyn
     await pool.end();
   });
 
-  const workspace = (deadline: string) => ({
+  const workspace = (deadline: string, additionalAwards: Array<Record<string, unknown>> = []) => ({
     children: [{ id: "child" }],
-    awards: [{ id: "award", name: "Test Award", deadline, applicationNeededFor: ["child"] }],
+    awards: [
+      { id: "award", name: "Test Award", deadline, applicationNeededFor: ["child"] },
+      ...additionalAwards,
+    ],
   });
 
   async function account(enabled: boolean | null, deadline = "2030-03-08") {
@@ -65,6 +68,46 @@ describe("deadline reminder delivery", { skip: !process.env.DATABASE_URL }, asyn
     await run(userId, new Date("2030-03-05T15:00:00Z"));
     await run(userId, new Date("2030-03-05T16:00:00Z"));
     assert.equal(attempts.length, 2);
+  });
+
+  test("groups every newly due scholarship into one email", async () => {
+    const userId = await account(true);
+    await db.update(schema.collegePrepWorkspaces)
+      .set({
+        data: workspace("2030-03-08", [
+          { id: "second-award", name: "Second Test Award", deadline: "2030-03-15", applicationNeededFor: ["child"] },
+        ]),
+      })
+      .where(eq(schema.collegePrepWorkspaces.userId, userId));
+    const { attempts, run } = mailer();
+
+    await run(userId);
+
+    assert.equal(attempts.length, 1);
+    assert.match(attempts[0].email.text, /Test Award/);
+    assert.match(attempts[0].email.text, /Second Test Award/);
+  });
+
+  test("sends only one message in a run when a pending retry and new reminder coexist", async () => {
+    const userId = await account(true);
+    const { attempts, run } = mailer([new Error("timeout")]);
+    await run(userId);
+    await db.update(schema.collegePrepWorkspaces)
+      .set({
+        data: workspace("2030-03-08", [
+          { id: "second-award", name: "Second Test Award", deadline: "2030-03-15", applicationNeededFor: ["child"] },
+        ]),
+      })
+      .where(eq(schema.collegePrepWorkspaces.userId, userId));
+
+    await run(userId, new Date("2030-03-01T16:00:00Z"));
+
+    assert.equal(attempts.length, 2);
+    assert.match(attempts[1].email.text, /Test Award/);
+    assert.doesNotMatch(attempts[1].email.text, /Second Test Award/);
+    await run(userId, new Date("2030-03-01T17:00:00Z"));
+    assert.equal(attempts.length, 3);
+    assert.match(attempts[2].email.text, /Second Test Award/);
   });
 
   test("disabled accounts and accounts that never opted in get nothing", async () => {

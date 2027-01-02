@@ -42,7 +42,7 @@ export function EmailReminderSettings() {
   return <div className="panel setting-row email-reminders">
     <div>
       <h3>Email reminders</h3>
-      <p>Optional messages to your account's sign-in email about deadlines on your apply list. In-app warnings stay on either way. Email delivery can be late, so don't rely on it alone.</p>
+      <p>Optional messages to your account's sign-in email about deadlines on your apply list. Eligible deadlines are grouped into one email per send. In-app warnings stay on either way. Email delivery can be late, so don't rely on it alone.</p>
       <label><input type="checkbox" checked={preferences?.enabled ?? false} disabled={!preferences || busy} onChange={e => void save({ enabled: e.target.checked })} data-testid="toggle-email-reminders"/> Send me email reminders</label>
       <label>How often
         <select value={preferences?.cadence ?? 'two_stage'} disabled={!preferences || busy} onChange={e => void save({ cadence: e.target.value as ReminderPreferences['cadence'] })} data-testid="select-reminder-cadence">

@@ -162,7 +162,7 @@ async function remindAccount(userId: string, deps: ReminderDependencies, now: Da
   if (!(await deps.hasAccess(userId))) return 0;
 
   let sent = 0;
-  for (const email of pending) {
+  for (const email of pending.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
     const stillCurrent = email.items.every((item) =>
       due.some((current) => current.awardId === item.awardId && current.deadline === item.deadline));
     if (!stillCurrent || now.getTime() - email.createdAt.getTime() >= RETRY_WINDOW_MS) {
@@ -173,6 +173,9 @@ async function remindAccount(userId: string, deps: ReminderDependencies, now: Da
     }
     await deliver(email, deps, now);
     sent += 1;
+    // Keep one account to one message in a run. A pending message must retain
+    // its exact contents and idempotency key; newly due items can be queued next run.
+    return sent;
   }
   if (!fresh.length) return sent;
 
